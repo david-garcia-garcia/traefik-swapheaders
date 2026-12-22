@@ -18,7 +18,8 @@ A Traefik plugin that moves response headers to request headers based on a regex
 
 > ⚠️ **IMPORTANT REQUIREMENTS**
 >
-> - **Traefik v2.2 or later** is required (plugin support was introduced in v2.2)
+> - **Traefik v3.8.3** is the version the plugin is tested with, and the recommended one.
+> - Versions before v2.11.1 cannot load the plugin because they lack the Go `log/slog` package.
 
 ### Traefik Plugin Registry Installation
 
@@ -29,7 +30,7 @@ experimental:
   plugins:
     swapheaders:
       moduleName: github.com/david-garcia-garcia/traefik-swapheaders
-      version: v1.0.0
+      version: v1.0.0-beta.1
 ```
 
 ### Local Plugin Installation
@@ -120,6 +121,10 @@ http:
 5. **Headers appear in Traefik access logs** (as request headers)
 6. **Headers are NOT sent** to the client
 
+## Known Limitations
+
+- On protocol upgrades such as WebSocket, matching headers in the `101 Switching Protocols` response are not moved and **do reach the client**.
+
 ## Testing
 
 ### Unit Tests
@@ -160,6 +165,18 @@ go test ./...
 docker compose up -d
 .\Test-Integration.ps1
 ```
+
+## Releasing
+
+1. Update the version in the installation example of this file and merge it to `main`.
+2. Tag that commit and push the tag:
+
+   ```bash
+   git tag v1.0.0-beta.1
+   git push origin v1.0.0-beta.1
+   ```
+
+The release workflow runs the full CI and then publishes the GitHub release. Tags with a suffix (`-alpha.N`, `-beta.N`, `-rc.N`) are published as pre-releases. Do not move or reuse a published tag: Go module proxies keep the first version they see.
 
 ## License
 
