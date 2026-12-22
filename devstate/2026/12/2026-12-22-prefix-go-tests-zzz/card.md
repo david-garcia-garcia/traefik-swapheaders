@@ -21,7 +21,7 @@ The file is renamed to `zzz_plugin_test.go` with no content change, and Git reco
 In progress. 0 items remain.
 
 Priority: P3 — tests only, no current user or operator harm
-Reviewed head: f408caa
+Reviewed head: df50cfc
 Owner decision: None.
 
 ## Review scores
@@ -78,7 +78,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | none | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | f408caa980100443ac0d69690deed7dfe99eb396 | Card must match the branch you measured |
+| Reviewed head | df50cfc47d973fe4b95084f5bac0eb0a758b1214 | Card must match the branch you measured |
 
 ### Stored data model
 None.
