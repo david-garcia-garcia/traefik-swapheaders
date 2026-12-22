@@ -18,17 +18,17 @@ The file is renamed to `zzz_plugin_test.go` with no content change, and Git reco
 **End users.** None.
 
 ## Merge readiness
-In progress. 0 items remain.
+Ready for review. 0 items remain.
 
 Priority: P3 — tests only, no current user or operator harm
-Reviewed head: df50cfc
+Reviewed head: 89ab644
 Owner decision: None.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 1/6 | Not ready |
-| CI proof | 1/6 | not seen |
+| Overall readiness | 6/6 | Ready |
+| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/traefik-swapheaders/actions/runs/51060800039 |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -38,7 +38,7 @@ Owner decision: None.
 | Branch | 2026-12-22-prefix-go-tests-zzz pushed | `git` |
 | OpenSpec | prefix-go-test-files | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/traefik-swapheaders/pull/2 | pr-host |
-| CI | not seen | caller omitted CI snapshot |
+| CI | build 157656307400 succeeded https://github.com/david-garcia-garcia/traefik-swapheaders/actions/runs/51060800039 | https://github.com/david-garcia-garcia/traefik-swapheaders/actions/runs/51060800039 |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -52,7 +52,7 @@ None.
 None.
 
 ## How this fits together
-Ticket 2026-12-22-prefix-go-tests-zzz on branch 2026-12-22-prefix-go-tests-zzz targeting main; PR https://github.com/david-garcia-garcia/traefik-swapheaders/pull/2; CI not seen.
+Ticket 2026-12-22-prefix-go-tests-zzz on branch 2026-12-22-prefix-go-tests-zzz targeting main; PR https://github.com/david-garcia-garcia/traefik-swapheaders/pull/2; CI build 157656307400 succeeded https://github.com/david-garcia-garcia/traefik-swapheaders/actions/runs/51060800039.
 
 ## Explore Decisions
 None.
@@ -78,7 +78,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | none | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | df50cfc47d973fe4b95084f5bac0eb0a758b1214 | Card must match the branch you measured |
+| Reviewed head | 89ab6448db0a1ae6752f0ca7de85d6ab33d331e1 | Card must match the branch you measured |
 
 ### Stored data model
 None.
