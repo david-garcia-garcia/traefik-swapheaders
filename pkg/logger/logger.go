@@ -49,7 +49,6 @@ func CreateLogger(ctx context.Context, name, level, format string) *slog.Logger 
 		handler = slog.NewJSONHandler(writer, opts)
 	} else {
 		handler = slog.NewTextHandler(writer, opts)
-		format = "text" // normalize format name
 	}
 
 	return slog.New(handler).With("plugin", name)

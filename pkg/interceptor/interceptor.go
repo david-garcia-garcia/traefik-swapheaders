@@ -11,23 +11,23 @@ import (
 // and move matching headers from response to request (for logging purposes)
 type ResponseHeaderInterceptor struct {
 	http.ResponseWriter
-	req                    *http.Request
-	headerRegex            *regexp.Regexp
-	headersWritten         bool
-	statusCode             int
-	logger                 *slog.Logger
-	debugRequestHeader     string
+	req                     *http.Request
+	headerRegex             *regexp.Regexp
+	headersWritten          bool
+	statusCode              int
+	logger                  *slog.Logger
+	debugRequestHeader      string
 	debugRequestHeaderValue string
 }
 
 // NewResponseHeaderInterceptor creates a new response header interceptor.
 func NewResponseHeaderInterceptor(rw http.ResponseWriter, req *http.Request, headerRegex *regexp.Regexp, logger *slog.Logger, debugRequestHeader, debugRequestHeaderValue string) *ResponseHeaderInterceptor {
 	return &ResponseHeaderInterceptor{
-		ResponseWriter:         rw,
-		req:                    req,
-		headerRegex:            headerRegex,
-		logger:                 logger,
-		debugRequestHeader:     debugRequestHeader,
+		ResponseWriter:          rw,
+		req:                     req,
+		headerRegex:             headerRegex,
+		logger:                  logger,
+		debugRequestHeader:      debugRequestHeader,
 		debugRequestHeaderValue: debugRequestHeaderValue,
 	}
 }
