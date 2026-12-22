@@ -17,7 +17,7 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: b4ac64a
+Reviewed head: 0d4ee75
 Owner decision: None.
 
 ## Review scores
@@ -32,7 +32,7 @@ Owner decision: None.
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Branch | 2026-12-22-prefix-go-tests-zzz pushed | `git` |
-| OpenSpec | none | `openspec/` |
+| OpenSpec | prefix-go-test-files | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/traefik-swapheaders/pull/2 | pr-host |
 | CI | not seen | caller omitted CI snapshot |
 | Local tests | none | handoff.yaml localTests |
@@ -66,7 +66,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | none | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | b4ac64af2199b75e017c9c96a97d252ebbb99305 | Card must match the branch you measured |
+| Reviewed head | 0d4ee759e14e82e1dc8444055760601a5f8ebe36 | Card must match the branch you measured |
 
 ### Stored data model
 None.
