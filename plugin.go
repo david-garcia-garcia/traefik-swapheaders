@@ -22,8 +22,8 @@ type Config struct {
 	ResponseHeaderToRequestRegex string `json:"responseHeaderToRequestRegex,omitempty"`
 
 	// Logging configuration
-	LogLevel  string `json:"logLevel,omitempty"`   // Log level: "debug", "info", "warn", "error"
-	LogFormat string `json:"logFormat,omitempty"`  // Log format: "json" or "text"
+	LogLevel  string `json:"logLevel,omitempty"`  // Log level: "debug", "info", "warn", "error"
+	LogFormat string `json:"logFormat,omitempty"` // Log format: "json" or "text"
 
 	// Debug configuration
 	// If a request contains DebugRequestHeader with DebugRequestHeaderValue,
@@ -42,11 +42,11 @@ func CreateConfig() *Config {
 
 // Plugin is the main plugin struct.
 type Plugin struct {
-	next                    http.Handler
-	name                    string
-	responseHeaderRegex     *regexp.Regexp
-	logger                  *slog.Logger
-	config                  *Config
+	next                http.Handler
+	name                string
+	responseHeaderRegex *regexp.Regexp
+	logger              *slog.Logger
+	config              *Config
 }
 
 // New creates a new plugin instance.

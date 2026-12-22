@@ -10,7 +10,11 @@ import (
 	"github.com/david-garcia-garcia/traefik-swapheaders/pkg/interceptor"
 )
 
-const pluginName = "swapheaders"
+const (
+	pluginName       = "swapheaders"
+	testMetricsValue = "request-count:123"
+	testKeptValue    = "should-stay"
+)
 
 type testHandler struct {
 	responseHeaders map[string]string
@@ -21,7 +25,7 @@ func (h *testHandler) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 		rw.Header().Set(key, value)
 	}
 	rw.WriteHeader(http.StatusOK)
-	rw.Write([]byte("OK"))
+	_, _ = rw.Write([]byte("OK"))
 }
 
 func TestNew(t *testing.T) {
@@ -80,9 +84,9 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 	t.Run("MovesMatchingHeadersToRequest", func(t *testing.T) {
 		handler := &testHandler{
 			responseHeaders: map[string]string{
-				"X-App-Metrics":    "request-count:123",
-				"X-App-Info":       "version:1.0.0",
-				"X-Other-Header":   "should-stay",
+				"X-App-Metrics":  testMetricsValue,
+				"X-App-Info":     "version:1.0.0",
+				"X-Other-Header": testKeptValue,
 			},
 		}
 
@@ -101,7 +105,7 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 		plugin.ServeHTTP(rr, req)
 
 		// Check that matching headers were moved to request
-		if req.Header.Get("X-App-Metrics") != "request-count:123" {
+		if req.Header.Get("X-App-Metrics") != testMetricsValue {
 			t.Errorf("expected X-App-Metrics in request headers, got: %s", req.Header.Get("X-App-Metrics"))
 		}
 		if req.Header.Get("X-App-Info") != "version:1.0.0" {
@@ -117,7 +121,7 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 		}
 
 		// Check that non-matching headers remain in response
-		if rr.Header().Get("X-Other-Header") != "should-stay" {
+		if rr.Header().Get("X-Other-Header") != testKeptValue {
 			t.Errorf("expected X-Other-Header to remain in response, got: %s", rr.Header().Get("X-Other-Header"))
 		}
 	})
@@ -125,7 +129,7 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 	t.Run("DoesNotMoveNonMatchingHeaders", func(t *testing.T) {
 		handler := &testHandler{
 			responseHeaders: map[string]string{
-				"X-Other-Header": "should-stay",
+				"X-Other-Header": testKeptValue,
 			},
 		}
 
@@ -149,7 +153,7 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 		}
 
 		// Check that non-matching headers remain in response
-		if rr.Header().Get("X-Other-Header") != "should-stay" {
+		if rr.Header().Get("X-Other-Header") != testKeptValue {
 			t.Errorf("expected X-Other-Header to remain in response, got: %s", rr.Header().Get("X-Other-Header"))
 		}
 	})
@@ -188,7 +192,7 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 	t.Run("NoRegexConfigured", func(t *testing.T) {
 		handler := &testHandler{
 			responseHeaders: map[string]string{
-				"X-App-Metrics": "should-stay",
+				"X-App-Metrics": testKeptValue,
 			},
 		}
 
@@ -212,7 +216,7 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 		}
 
 		// Headers should remain in response
-		if rr.Header().Get("X-App-Metrics") != "should-stay" {
+		if rr.Header().Get("X-App-Metrics") != testKeptValue {
 			t.Errorf("expected X-App-Metrics to remain in response, got: %s", rr.Header().Get("X-App-Metrics"))
 		}
 	})
@@ -294,7 +298,9 @@ func TestResponseHeaderInterceptor_Write(t *testing.T) {
 		headerInterceptor := interceptor.NewResponseHeaderInterceptor(rr, req, regex, nil, "", "")
 
 		// Write without calling WriteHeader first
-		headerInterceptor.Write([]byte("test"))
+		if _, err := headerInterceptor.Write([]byte("test")); err != nil {
+			t.Fatalf("expected no error, but got: %v", err)
+		}
 
 		// WriteHeader should have been called automatically
 		if rr.Code != http.StatusOK {
@@ -310,7 +316,7 @@ func TestPlugin_ServeHTTP_DebugMode(t *testing.T) {
 	t.Run("KeepsHeadersInResponseWhenDebugHeaderMatches", func(t *testing.T) {
 		handler := &testHandler{
 			responseHeaders: map[string]string{
-				"X-App-Metrics": "request-count:123",
+				"X-App-Metrics": testMetricsValue,
 			},
 		}
 
@@ -332,12 +338,12 @@ func TestPlugin_ServeHTTP_DebugMode(t *testing.T) {
 		plugin.ServeHTTP(rr, req)
 
 		// Header should be moved to request
-		if req.Header.Get("X-App-Metrics") != "request-count:123" {
+		if req.Header.Get("X-App-Metrics") != testMetricsValue {
 			t.Errorf("expected X-App-Metrics in request headers, got: %s", req.Header.Get("X-App-Metrics"))
 		}
 
 		// Header should still be in response (debug mode)
-		if rr.Header().Get("X-App-Metrics") != "request-count:123" {
+		if rr.Header().Get("X-App-Metrics") != testMetricsValue {
 			t.Errorf("expected X-App-Metrics to remain in response (debug mode), got: %s", rr.Header().Get("X-App-Metrics"))
 		}
 	})
@@ -345,7 +351,7 @@ func TestPlugin_ServeHTTP_DebugMode(t *testing.T) {
 	t.Run("RemovesHeadersWhenDebugHeaderDoesNotMatch", func(t *testing.T) {
 		handler := &testHandler{
 			responseHeaders: map[string]string{
-				"X-App-Metrics": "request-count:123",
+				"X-App-Metrics": testMetricsValue,
 			},
 		}
 
@@ -367,7 +373,7 @@ func TestPlugin_ServeHTTP_DebugMode(t *testing.T) {
 		plugin.ServeHTTP(rr, req)
 
 		// Header should be moved to request
-		if req.Header.Get("X-App-Metrics") != "request-count:123" {
+		if req.Header.Get("X-App-Metrics") != testMetricsValue {
 			t.Errorf("expected X-App-Metrics in request headers, got: %s", req.Header.Get("X-App-Metrics"))
 		}
 
@@ -380,7 +386,7 @@ func TestPlugin_ServeHTTP_DebugMode(t *testing.T) {
 	t.Run("RemovesHeadersWhenDebugHeaderNotPresent", func(t *testing.T) {
 		handler := &testHandler{
 			responseHeaders: map[string]string{
-				"X-App-Metrics": "request-count:123",
+				"X-App-Metrics": testMetricsValue,
 			},
 		}
 
@@ -402,7 +408,7 @@ func TestPlugin_ServeHTTP_DebugMode(t *testing.T) {
 		plugin.ServeHTTP(rr, req)
 
 		// Header should be moved to request
-		if req.Header.Get("X-App-Metrics") != "request-count:123" {
+		if req.Header.Get("X-App-Metrics") != testMetricsValue {
 			t.Errorf("expected X-App-Metrics in request headers, got: %s", req.Header.Get("X-App-Metrics"))
 		}
 
