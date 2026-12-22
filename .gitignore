@@ -29,3 +29,10 @@ logs/
 # OS
 .DS_Store
 Thumbs.db
+
+# APM
+apm_modules/
+apm.yml
+apm.lock.yaml
+.agents/
+.cursor/
