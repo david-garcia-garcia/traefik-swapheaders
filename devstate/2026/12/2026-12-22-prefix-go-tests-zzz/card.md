@@ -17,7 +17,7 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: d55cd65
+Reviewed head: b4ac64a
 Owner decision: None.
 
 ## Review scores
@@ -66,7 +66,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | none | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | d55cd652020bde6b96ea627613b16d4a092b9a01 | Card must match the branch you measured |
+| Reviewed head | b4ac64af2199b75e017c9c96a97d252ebbb99305 | Card must match the branch you measured |
 
 ### Stored data model
 None.

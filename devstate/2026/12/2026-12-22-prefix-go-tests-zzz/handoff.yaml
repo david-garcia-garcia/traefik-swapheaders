@@ -12,5 +12,5 @@ localTests: none
 requirement: requirement.md
 comments: none
 explore: explore.md
-change: none
+change: prefix-go-test-files
 pr: { id: 2, url: https://github.com/david-garcia-garcia/traefik-swapheaders/pull/2 }
