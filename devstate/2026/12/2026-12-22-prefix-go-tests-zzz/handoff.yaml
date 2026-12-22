@@ -1,0 +1,16 @@
+issueKey: 2026-12-22-prefix-go-tests-zzz
+jobName: 2026-12-22-prefix-go-tests-zzz
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: traefik-swapheaders
+destBranch: main
+qualify: qualified
+src: 135c071cb4d61930
+localTests: none
+requirement: requirement.md
+comments: none
+explore: none
+change: none
+pr: none
