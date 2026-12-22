@@ -11,6 +11,6 @@ src: 135c071cb4d61930
 localTests: none
 requirement: requirement.md
 comments: none
-explore: none
+explore: explore.md
 change: none
 pr: { id: 2, url: https://github.com/david-garcia-garcia/traefik-swapheaders/pull/2 }
