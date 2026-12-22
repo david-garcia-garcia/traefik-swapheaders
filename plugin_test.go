@@ -11,9 +11,14 @@ import (
 )
 
 const (
-	pluginName       = "swapheaders"
-	testMetricsValue = "request-count:123"
-	testKeptValue    = "should-stay"
+	pluginName         = "swapheaders"
+	testMetricsValue   = "request-count:123"
+	testKeptValue      = "should-stay"
+	testMetricsHeader  = "X-App-Metrics"
+	testHeaderRegex    = "^x-(app|metrics)-"
+	testAppHeaderRegex = "^x-app-"
+	testDebugHeader    = "X-Debug-Mode"
+	testDebugValue     = "true"
 )
 
 type testHandler struct {
@@ -84,14 +89,14 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 	t.Run("MovesMatchingHeadersToRequest", func(t *testing.T) {
 		handler := &testHandler{
 			responseHeaders: map[string]string{
-				"X-App-Metrics":  testMetricsValue,
-				"X-App-Info":     "version:1.0.0",
-				"X-Other-Header": testKeptValue,
+				testMetricsHeader: testMetricsValue,
+				"X-App-Info":      "version:1.0.0",
+				"X-Other-Header":  testKeptValue,
 			},
 		}
 
 		cfg := &Config{
-			ResponseHeaderToRequestRegex: "^x-(app|metrics)-",
+			ResponseHeaderToRequestRegex: testHeaderRegex,
 		}
 
 		plugin, err := New(context.TODO(), handler, cfg, pluginName)
@@ -105,16 +110,16 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 		plugin.ServeHTTP(rr, req)
 
 		// Check that matching headers were moved to request
-		if req.Header.Get("X-App-Metrics") != testMetricsValue {
-			t.Errorf("expected X-App-Metrics in request headers, got: %s", req.Header.Get("X-App-Metrics"))
+		if req.Header.Get(testMetricsHeader) != testMetricsValue {
+			t.Errorf("expected X-App-Metrics in request headers, got: %s", req.Header.Get(testMetricsHeader))
 		}
 		if req.Header.Get("X-App-Info") != "version:1.0.0" {
 			t.Errorf("expected X-App-Info in request headers, got: %s", req.Header.Get("X-App-Info"))
 		}
 
 		// Check that matching headers were removed from response
-		if rr.Header().Get("X-App-Metrics") != "" {
-			t.Errorf("expected X-App-Metrics to be removed from response, got: %s", rr.Header().Get("X-App-Metrics"))
+		if rr.Header().Get(testMetricsHeader) != "" {
+			t.Errorf("expected X-App-Metrics to be removed from response, got: %s", rr.Header().Get(testMetricsHeader))
 		}
 		if rr.Header().Get("X-App-Info") != "" {
 			t.Errorf("expected X-App-Info to be removed from response, got: %s", rr.Header().Get("X-App-Info"))
@@ -134,7 +139,7 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 		}
 
 		cfg := &Config{
-			ResponseHeaderToRequestRegex: "^x-(app|metrics)-",
+			ResponseHeaderToRequestRegex: testHeaderRegex,
 		}
 
 		plugin, err := New(context.TODO(), handler, cfg, pluginName)
@@ -167,7 +172,7 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 		}
 
 		cfg := &Config{
-			ResponseHeaderToRequestRegex: "^x-(app|metrics)-",
+			ResponseHeaderToRequestRegex: testHeaderRegex,
 		}
 
 		plugin, err := New(context.TODO(), handler, cfg, pluginName)
@@ -181,7 +186,7 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 		plugin.ServeHTTP(rr, req)
 
 		// Both should be moved (case-insensitive matching)
-		if req.Header.Get("x-app-metrics") == "" && req.Header.Get("X-App-Metrics") == "" {
+		if req.Header.Get("x-app-metrics") == "" && req.Header.Get(testMetricsHeader) == "" {
 			t.Error("expected x-app-metrics to be moved to request (case-insensitive)")
 		}
 		if req.Header.Get("X-APP-INFO") == "" && req.Header.Get("X-App-Info") == "" {
@@ -192,7 +197,7 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 	t.Run("NoRegexConfigured", func(t *testing.T) {
 		handler := &testHandler{
 			responseHeaders: map[string]string{
-				"X-App-Metrics": testKeptValue,
+				testMetricsHeader: testKeptValue,
 			},
 		}
 
@@ -211,25 +216,25 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 		plugin.ServeHTTP(rr, req)
 
 		// Headers should NOT be moved when no regex is configured
-		if req.Header.Get("X-App-Metrics") != "" {
-			t.Errorf("expected X-App-Metrics NOT in request headers when no regex, got: %s", req.Header.Get("X-App-Metrics"))
+		if req.Header.Get(testMetricsHeader) != "" {
+			t.Errorf("expected X-App-Metrics NOT in request headers when no regex, got: %s", req.Header.Get(testMetricsHeader))
 		}
 
 		// Headers should remain in response
-		if rr.Header().Get("X-App-Metrics") != testKeptValue {
-			t.Errorf("expected X-App-Metrics to remain in response, got: %s", rr.Header().Get("X-App-Metrics"))
+		if rr.Header().Get(testMetricsHeader) != testKeptValue {
+			t.Errorf("expected X-App-Metrics to remain in response, got: %s", rr.Header().Get(testMetricsHeader))
 		}
 	})
 
 	t.Run("MultipleValues", func(t *testing.T) {
 		handler := http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
-			rw.Header().Add("X-App-Metrics", "value1")
-			rw.Header().Add("X-App-Metrics", "value2")
+			rw.Header().Add(testMetricsHeader, "value1")
+			rw.Header().Add(testMetricsHeader, "value2")
 			rw.WriteHeader(http.StatusOK)
 		})
 
 		cfg := &Config{
-			ResponseHeaderToRequestRegex: "^x-app-",
+			ResponseHeaderToRequestRegex: testAppHeaderRegex,
 		}
 
 		plugin, err := New(context.TODO(), handler, cfg, pluginName)
@@ -243,7 +248,7 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 		plugin.ServeHTTP(rr, req)
 
 		// Both values should be in request
-		values := req.Header.Values("X-App-Metrics")
+		values := req.Header.Values(testMetricsHeader)
 		if len(values) != 2 {
 			t.Errorf("expected 2 values in request, got: %d", len(values))
 		}
@@ -252,7 +257,7 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 		}
 
 		// Header should be removed from response
-		if rr.Header().Get("X-App-Metrics") != "" {
+		if rr.Header().Get(testMetricsHeader) != "" {
 			t.Errorf("expected X-App-Metrics to be removed from response")
 		}
 	})
@@ -316,14 +321,14 @@ func TestPlugin_ServeHTTP_DebugMode(t *testing.T) {
 	t.Run("KeepsHeadersInResponseWhenDebugHeaderMatches", func(t *testing.T) {
 		handler := &testHandler{
 			responseHeaders: map[string]string{
-				"X-App-Metrics": testMetricsValue,
+				testMetricsHeader: testMetricsValue,
 			},
 		}
 
 		cfg := &Config{
-			ResponseHeaderToRequestRegex: "^x-app-",
-			DebugRequestHeader:           "X-Debug-Mode",
-			DebugRequestHeaderValue:      "true",
+			ResponseHeaderToRequestRegex: testAppHeaderRegex,
+			DebugRequestHeader:           testDebugHeader,
+			DebugRequestHeaderValue:      testDebugValue,
 		}
 
 		plugin, err := New(context.TODO(), handler, cfg, pluginName)
@@ -332,33 +337,33 @@ func TestPlugin_ServeHTTP_DebugMode(t *testing.T) {
 		}
 
 		req := httptest.NewRequest(http.MethodGet, "/test", nil)
-		req.Header.Set("X-Debug-Mode", "true")
+		req.Header.Set(testDebugHeader, testDebugValue)
 		rr := httptest.NewRecorder()
 
 		plugin.ServeHTTP(rr, req)
 
 		// Header should be moved to request
-		if req.Header.Get("X-App-Metrics") != testMetricsValue {
-			t.Errorf("expected X-App-Metrics in request headers, got: %s", req.Header.Get("X-App-Metrics"))
+		if req.Header.Get(testMetricsHeader) != testMetricsValue {
+			t.Errorf("expected X-App-Metrics in request headers, got: %s", req.Header.Get(testMetricsHeader))
 		}
 
 		// Header should still be in response (debug mode)
-		if rr.Header().Get("X-App-Metrics") != testMetricsValue {
-			t.Errorf("expected X-App-Metrics to remain in response (debug mode), got: %s", rr.Header().Get("X-App-Metrics"))
+		if rr.Header().Get(testMetricsHeader) != testMetricsValue {
+			t.Errorf("expected X-App-Metrics to remain in response (debug mode), got: %s", rr.Header().Get(testMetricsHeader))
 		}
 	})
 
 	t.Run("RemovesHeadersWhenDebugHeaderDoesNotMatch", func(t *testing.T) {
 		handler := &testHandler{
 			responseHeaders: map[string]string{
-				"X-App-Metrics": testMetricsValue,
+				testMetricsHeader: testMetricsValue,
 			},
 		}
 
 		cfg := &Config{
-			ResponseHeaderToRequestRegex: "^x-app-",
-			DebugRequestHeader:           "X-Debug-Mode",
-			DebugRequestHeaderValue:      "true",
+			ResponseHeaderToRequestRegex: testAppHeaderRegex,
+			DebugRequestHeader:           testDebugHeader,
+			DebugRequestHeaderValue:      testDebugValue,
 		}
 
 		plugin, err := New(context.TODO(), handler, cfg, pluginName)
@@ -367,33 +372,33 @@ func TestPlugin_ServeHTTP_DebugMode(t *testing.T) {
 		}
 
 		req := httptest.NewRequest(http.MethodGet, "/test", nil)
-		req.Header.Set("X-Debug-Mode", "false") // Wrong value
+		req.Header.Set(testDebugHeader, "false") // Wrong value
 		rr := httptest.NewRecorder()
 
 		plugin.ServeHTTP(rr, req)
 
 		// Header should be moved to request
-		if req.Header.Get("X-App-Metrics") != testMetricsValue {
-			t.Errorf("expected X-App-Metrics in request headers, got: %s", req.Header.Get("X-App-Metrics"))
+		if req.Header.Get(testMetricsHeader) != testMetricsValue {
+			t.Errorf("expected X-App-Metrics in request headers, got: %s", req.Header.Get(testMetricsHeader))
 		}
 
 		// Header should be removed from response (debug mode not enabled)
-		if rr.Header().Get("X-App-Metrics") != "" {
-			t.Errorf("expected X-App-Metrics to be removed from response, got: %s", rr.Header().Get("X-App-Metrics"))
+		if rr.Header().Get(testMetricsHeader) != "" {
+			t.Errorf("expected X-App-Metrics to be removed from response, got: %s", rr.Header().Get(testMetricsHeader))
 		}
 	})
 
 	t.Run("RemovesHeadersWhenDebugHeaderNotPresent", func(t *testing.T) {
 		handler := &testHandler{
 			responseHeaders: map[string]string{
-				"X-App-Metrics": testMetricsValue,
+				testMetricsHeader: testMetricsValue,
 			},
 		}
 
 		cfg := &Config{
-			ResponseHeaderToRequestRegex: "^x-app-",
-			DebugRequestHeader:           "X-Debug-Mode",
-			DebugRequestHeaderValue:      "true",
+			ResponseHeaderToRequestRegex: testAppHeaderRegex,
+			DebugRequestHeader:           testDebugHeader,
+			DebugRequestHeaderValue:      testDebugValue,
 		}
 
 		plugin, err := New(context.TODO(), handler, cfg, pluginName)
@@ -408,13 +413,13 @@ func TestPlugin_ServeHTTP_DebugMode(t *testing.T) {
 		plugin.ServeHTTP(rr, req)
 
 		// Header should be moved to request
-		if req.Header.Get("X-App-Metrics") != testMetricsValue {
-			t.Errorf("expected X-App-Metrics in request headers, got: %s", req.Header.Get("X-App-Metrics"))
+		if req.Header.Get(testMetricsHeader) != testMetricsValue {
+			t.Errorf("expected X-App-Metrics in request headers, got: %s", req.Header.Get(testMetricsHeader))
 		}
 
 		// Header should be removed from response (debug mode not enabled)
-		if rr.Header().Get("X-App-Metrics") != "" {
-			t.Errorf("expected X-App-Metrics to be removed from response, got: %s", rr.Header().Get("X-App-Metrics"))
+		if rr.Header().Get(testMetricsHeader) != "" {
+			t.Errorf("expected X-App-Metrics to be removed from response, got: %s", rr.Header().Get(testMetricsHeader))
 		}
 	})
 }
