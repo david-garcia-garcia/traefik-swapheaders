@@ -18,7 +18,8 @@ A Traefik plugin that moves response headers to request headers based on a regex
 
 > ⚠️ **IMPORTANT REQUIREMENTS**
 >
-> - **Traefik v2.11.1 or later** is required. Earlier versions cannot load the plugin because they lack the Go `log/slog` package.
+> - **Traefik v3.8.3** is the version the plugin is tested with, and the recommended one.
+> - Versions before v2.11.1 cannot load the plugin because they lack the Go `log/slog` package.
 
 ### Traefik Plugin Registry Installation
 
