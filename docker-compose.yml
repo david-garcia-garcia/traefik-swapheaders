@@ -40,6 +40,12 @@ services:
       - "traefik.http.services.service-responseheader-test.loadbalancer.server.port=8080"
       - "traefik.http.middlewares.swapheaders-test.plugin.swapheaders.responseHeaderToRequestRegex=^x-(app|metrics)-"
       - "traefik.http.middlewares.swapheaders-test.plugin.swapheaders.logLevel=DEBUG"
+      # Same service with the request header removal turned off
+      - "traefik.http.routers.router-keep-test.rule=PathPrefix(`/keep`)"
+      - "traefik.http.routers.router-keep-test.entrypoints=web"
+      - "traefik.http.routers.router-keep-test.middlewares=swapheaders-keep@docker"
+      - "traefik.http.middlewares.swapheaders-keep.plugin.swapheaders.responseHeaderToRequestRegex=^x-(app|metrics)-"
+      - "traefik.http.middlewares.swapheaders-keep.plugin.swapheaders.removeMatchingRequestHeaders=false"
 
 volumes:
   logs-local:

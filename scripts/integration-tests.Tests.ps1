@@ -156,4 +156,41 @@ Describe "Traefik SwapHeaders Plugin Integration Tests" {
             }
         }
     }
+    
+    Context "Forged Request Headers" {
+        BeforeAll {
+            $script:ForgedHeaders = @{ "X-App-Metrics" = "forged"; "X-Metrics-RequestId" = "forged" }
+        }
+        
+        It "Should log only the values set by the service" {
+            $result = Invoke-TestRequest -Uri "$script:BaseUrl/test" -Headers $script:ForgedHeaders
+            $result.StatusCode | Should -Be 200
+            ($result.Content | ConvertFrom-Json).receivedMetrics | Should -BeNullOrEmpty
+            
+            $logEntry = Get-LastAccessLogEntry -WaitSeconds 2
+            $logEntry.RequestPath | Should -Be "/test"
+            $logEntry.'request_X-App-Metrics' | Should -Be "request-count:123,latency:45ms"
+            $logEntry.'request_X-Metrics-RequestId' | Should -Be "req-abc-123-def-456"
+        }
+        
+        It "Should not log forged values when the service sets no matching header" {
+            $result = Invoke-TestRequest -Uri "$script:BaseUrl/test/silent" -Headers $script:ForgedHeaders
+            $result.StatusCode | Should -Be 200
+            
+            $logEntry = Get-LastAccessLogEntry -WaitSeconds 2
+            $logEntry.RequestPath | Should -Be "/test/silent"
+            $logEntry.'request_X-App-Metrics' | Should -BeNullOrEmpty
+            $logEntry.'request_X-Metrics-RequestId' | Should -BeNullOrEmpty
+        }
+        
+        It "Should keep request headers when removeMatchingRequestHeaders is false" {
+            $result = Invoke-TestRequest -Uri "$script:BaseUrl/keep/silent" -Headers $script:ForgedHeaders
+            $result.StatusCode | Should -Be 200
+            ($result.Content | ConvertFrom-Json).receivedMetrics | Should -Be "forged"
+            
+            $logEntry = Get-LastAccessLogEntry -WaitSeconds 2
+            $logEntry.RequestPath | Should -Be "/keep/silent"
+            $logEntry.'request_X-App-Metrics' | Should -Be "forged"
+        }
+    }
 }

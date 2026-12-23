@@ -15,24 +15,23 @@ import (
 // and move matching headers from response to request (for logging purposes)
 type ResponseHeaderInterceptor struct {
 	http.ResponseWriter
-	req                     *http.Request
-	headerRegex             *regexp.Regexp
-	headersWritten          bool
-	statusCode              int
-	logger                  *slog.Logger
-	debugRequestHeader      string
-	debugRequestHeaderValue string
+	req            *http.Request
+	headerRegex    *regexp.Regexp
+	headersWritten bool
+	statusCode     int
+	logger         *slog.Logger
+	debugMode      bool
 }
 
 // NewResponseHeaderInterceptor creates a new response header interceptor.
+// Debug mode is decided here, before anything can change the request headers.
 func NewResponseHeaderInterceptor(rw http.ResponseWriter, req *http.Request, headerRegex *regexp.Regexp, logger *slog.Logger, debugRequestHeader, debugRequestHeaderValue string) *ResponseHeaderInterceptor {
 	return &ResponseHeaderInterceptor{
-		ResponseWriter:          rw,
-		req:                     req,
-		headerRegex:             headerRegex,
-		logger:                  logger,
-		debugRequestHeader:      debugRequestHeader,
-		debugRequestHeaderValue: debugRequestHeaderValue,
+		ResponseWriter: rw,
+		req:            req,
+		headerRegex:    headerRegex,
+		logger:         logger,
+		debugMode:      isDebugModeEnabled(req, debugRequestHeader, debugRequestHeaderValue),
 	}
 }
 
@@ -59,9 +58,6 @@ func (r *ResponseHeaderInterceptor) WriteHeader(code int) {
 	if r.headerRegex != nil {
 		responseHeaders := r.ResponseWriter.Header()
 
-		// Check if debug mode is enabled (request has the debug header with matching value)
-		debugMode := r.isDebugModeEnabled()
-
 		// Iterate through all response headers
 		// Delete matching headers immediately to avoid double iteration
 		for headerName, values := range responseHeaders {
@@ -72,7 +68,7 @@ func (r *ResponseHeaderInterceptor) WriteHeader(code int) {
 					r.req.Header.Add(headerName, value)
 				}
 				// Remove from response only if debug mode is NOT enabled
-				if !debugMode {
+				if !r.debugMode {
 					responseHeaders.Del(headerName)
 					r.logger.Debug("moved header from response to request",
 						"header", headerName,
@@ -135,12 +131,12 @@ func (r *ResponseHeaderInterceptor) Hijack() (net.Conn, *bufio.ReadWriter, error
 
 // isDebugModeEnabled checks if debug mode is enabled by verifying if the request
 // contains the configured debug header with the configured value.
-func (r *ResponseHeaderInterceptor) isDebugModeEnabled() bool {
-	if r.debugRequestHeader == "" || r.debugRequestHeaderValue == "" {
+func isDebugModeEnabled(req *http.Request, debugRequestHeader, debugRequestHeaderValue string) bool {
+	if debugRequestHeader == "" || debugRequestHeaderValue == "" {
 		return false
 	}
 
 	// HTTP headers are case-insensitive, but Get() does case-insensitive lookup
-	actualValue := r.req.Header.Get(r.debugRequestHeader)
-	return actualValue == r.debugRequestHeaderValue
+	actualValue := req.Header.Get(debugRequestHeader)
+	return actualValue == debugRequestHeaderValue
 }

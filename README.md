@@ -58,10 +58,21 @@ http:
           # Headers matching this pattern will be moved from response to request
           responseHeaderToRequestRegex: "^x-(app|metrics)-"
           
+          # Optional: remove matching headers sent by the client (default: true)
+          removeMatchingRequestHeaders: true
+          
           # Optional: Logging configuration
           logLevel: "info"   # Available: debug, info, warn, error
           logFormat: "text"  # Available: json, text
 ```
+
+### Forged Request Headers
+
+The access log records request headers, so a client could send a header such as `X-App-Metrics` and have its own value logged as if the app had set it. To prevent this, the plugin removes every request header that matches `responseHeaderToRequestRegex` before calling the app, even if the response then has no matching header.
+
+- **The app does not receive those headers.** This includes the ones Traefik or a previous middleware adds: a pattern as broad as `^x-` also removes `X-Forwarded-For` and `X-Real-Ip`. Use a pattern that only matches your own headers.
+- **Only requests that reach the plugin are protected.** Put it first in the middleware chain: if an earlier middleware rejects the request, or no router matches it, the client's headers are logged as sent. Attaching it to the entry point covers every router.
+- Set `removeMatchingRequestHeaders: false` if the app needs to receive those headers. Their logged values can then be forged.
 
 ### Traefik Access Log Configuration
 
@@ -114,12 +125,13 @@ http:
 
 ## How It Works
 
-1. **App sets response headers** (e.g., `X-App-Metrics`, `X-Metrics-RequestId`)
-2. **Plugin intercepts** response headers before they're sent
-3. **Headers matching regex** are moved to request headers
-4. **Headers are removed** from the response
-5. **Headers appear in Traefik access logs** (as request headers)
-6. **Headers are NOT sent** to the client
+1. **Plugin removes** matching headers sent by the client, so they can't be forged
+2. **App sets response headers** (e.g., `X-App-Metrics`, `X-Metrics-RequestId`)
+3. **Plugin intercepts** response headers before they're sent
+4. **Headers matching regex** are moved to request headers
+5. **Headers are removed** from the response
+6. **Headers appear in Traefik access logs** (as request headers)
+7. **Headers are NOT sent** to the client
 
 ## Known Limitations
 

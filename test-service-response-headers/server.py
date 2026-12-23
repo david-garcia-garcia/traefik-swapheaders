@@ -3,17 +3,18 @@ import json
 
 class HeaderHandler(BaseHTTPRequestHandler):
     def do_GET(self):
-        # Set response headers that match our regex pattern
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
-        self.send_header("X-App-Metrics", "request-count:123,latency:45ms")
-        self.send_header("X-App-Info", "version:1.0.0,env:test")
-        self.send_header("X-Metrics-RequestId", "req-abc-123-def-456")
+        # Set response headers that match our regex pattern, except on /silent paths
+        if not self.path.endswith("/silent"):
+            self.send_header("X-App-Metrics", "request-count:123,latency:45ms")
+            self.send_header("X-App-Info", "version:1.0.0,env:test")
+            self.send_header("X-Metrics-RequestId", "req-abc-123-def-456")
         # This header should NOT be migrated (doesn't match regex)
         self.send_header("X-Other-Header", "should-not-appear-in-logs")
         self.end_headers()
         
-        response = {"status": "ok", "path": self.path}
+        response = {"status": "ok", "path": self.path, "receivedMetrics": self.headers.get("X-App-Metrics")}
         self.wfile.write(json.dumps(response).encode())
     
     def log_message(self, format, *args):
