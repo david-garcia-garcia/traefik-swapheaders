@@ -21,6 +21,12 @@ type Config struct {
 	// 2. Be removed from the response (so they're not sent to clients)
 	ResponseHeaderToRequestRegex string `json:"responseHeaderToRequestRegex,omitempty"`
 
+	// RemoveMatchingRequestHeaders removes the incoming request headers whose name matches
+	// ResponseHeaderToRequestRegex before calling the next handler, even if the response
+	// ends up without any matching header. Otherwise clients could forge the values that
+	// appear in the access logs. Enabled by default.
+	RemoveMatchingRequestHeaders bool `json:"removeMatchingRequestHeaders,omitempty"`
+
 	// Logging configuration
 	LogLevel  string `json:"logLevel,omitempty"`  // Log level: "debug", "info", "warn", "error"
 	LogFormat string `json:"logFormat,omitempty"` // Log format: "json" or "text"
@@ -35,8 +41,9 @@ type Config struct {
 // CreateConfig creates the default plugin configuration.
 func CreateConfig() *Config {
 	return &Config{
-		LogLevel:  "info",
-		LogFormat: "text",
+		RemoveMatchingRequestHeaders: true,
+		LogLevel:                     "info",
+		LogFormat:                    "text",
 	}
 }
 
@@ -92,8 +99,25 @@ func (p *Plugin) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 	// If response header interception is configured, wrap the response writer
 	if p.responseHeaderRegex != nil {
 		headerInterceptor := interceptor.NewResponseHeaderInterceptor(rw, req, p.responseHeaderRegex, p.logger, p.config.DebugRequestHeader, p.config.DebugRequestHeaderValue)
+		// After creating the interceptor, which reads the debug header from the request
+		if p.config.RemoveMatchingRequestHeaders {
+			p.removeMatchingRequestHeaders(req)
+		}
 		p.next.ServeHTTP(headerInterceptor, req)
 	} else {
 		p.next.ServeHTTP(rw, req)
+	}
+}
+
+// removeMatchingRequestHeaders deletes the headers sent by the client that match the regex.
+// Values are not logged because they are not trusted.
+func (p *Plugin) removeMatchingRequestHeaders(req *http.Request) {
+	for headerName := range req.Header {
+		if p.responseHeaderRegex.MatchString(headerName) {
+			delete(req.Header, headerName)
+			p.logger.Debug("removed matching header from incoming request",
+				"header", headerName,
+				"path", req.URL.Path)
+		}
 	}
 }
