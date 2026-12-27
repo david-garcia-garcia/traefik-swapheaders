@@ -1,5 +1,6 @@
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import json
+import threading
 
 class HeaderHandler(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -19,7 +20,24 @@ class HeaderHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass  # Suppress default logging
 
+class MirrorHandler(BaseHTTPRequestHandler):
+    # Headers of the last mirrored request, returned by /mirror-last
+    last_headers = {}
+
+    def do_GET(self):
+        if self.path != "/mirror-last":
+            MirrorHandler.last_headers = dict(self.headers)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(MirrorHandler.last_headers).encode())
+
+    def log_message(self, format, *args):
+        pass  # Suppress default logging
+
 if __name__ == "__main__":
+    mirror = HTTPServer(("0.0.0.0", 8081), MirrorHandler)
+    threading.Thread(target=mirror.serve_forever, daemon=True).start()
     server = HTTPServer(("0.0.0.0", 8080), HeaderHandler)
     print("Server starting on port 8080...")
     server.serve_forever()

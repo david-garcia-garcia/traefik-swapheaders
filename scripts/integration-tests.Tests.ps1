@@ -156,4 +156,20 @@ Describe "Traefik SwapHeaders Plugin Integration Tests" {
             }
         }
     }
+
+    Context "Mirroring Service" {
+        It "Should log the moved headers without sending them to the mirror" {
+            $id = [guid]::NewGuid().ToString()
+            $result = Invoke-TestRequest -Uri "$script:BaseUrl/mirroring" -Headers @{ "X-Test-Id" = $id }
+            $result.StatusCode | Should -Be 200
+
+            $logEntry = Get-LastAccessLogEntry -WaitSeconds 2
+            $logEntry.RequestPath | Should -Be "/mirroring"
+            $logEntry.'request_X-App-Metrics' | Should -Be "request-count:123,latency:45ms"
+
+            $mirrored = (Invoke-TestRequest -Uri "$script:BaseUrl/mirror-last").Content | ConvertFrom-Json
+            $mirrored.'X-Test-Id' | Should -Be $id
+            $mirrored.'X-App-Metrics' | Should -BeNullOrEmpty
+        }
+    }
 }
