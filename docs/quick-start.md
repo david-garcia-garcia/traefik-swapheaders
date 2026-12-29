@@ -15,7 +15,7 @@ Install the plugin, add one middleware, and check what the service and the clien
 The plugin is tested with **Traefik v3.8.3**, with Yaegi v1 (the default) and Yaegi v2. Versions before v2.11.1 cannot load it, because they do not have the Go `log/slog` package.
 
 > [!IMPORTANT]
-> The rules of this site need a version later than `v1.0.0-beta.1`. That one has other options, and does not know the rules.
+> The rules of this site need `v1.0.0` or later. `v1.0.0-beta.1` has other options, and does not know the rules.
 
 ### From the plugin catalog
 
@@ -26,7 +26,7 @@ experimental:
   plugins:
     swapheaders:
       moduleName: github.com/david-garcia-garcia/traefik-swapheaders
-      version: vX.Y.Z
+      version: v1.0.0
 ```
 
 ### From a local copy

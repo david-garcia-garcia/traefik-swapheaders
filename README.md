@@ -15,14 +15,14 @@ A Traefik plugin that changes request and response headers with ordered rules: s
 
 ## Quick Start
 
-Add the plugin to the static configuration of Traefik, with a version later than `v1.0.0-beta.1`:
+Add the plugin to the static configuration of Traefik, with the version you want from the [releases](https://github.com/david-garcia-garcia/traefik-swapheaders/releases):
 
 ```yaml
 experimental:
   plugins:
     swapheaders:
       moduleName: github.com/david-garcia-garcia/traefik-swapheaders
-      version: vX.Y.Z
+      version: v1.0.0
 ```
 
 And a middleware to the dynamic one. Each rule says which headers it uses, and its list says when it runs:
@@ -106,8 +106,8 @@ docker compose up -d
 2. Tag that commit and push the tag:
 
    ```bash
-   git tag v1.0.0-beta.1
-   git push origin v1.0.0-beta.1
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
    ```
 
 The release workflow runs the full CI and then publishes the GitHub release. Tags with a suffix (`-alpha.N`, `-beta.N`, `-rc.N`) are published as pre-releases. Do not move or reuse a published tag: Go module proxies keep the first version they see.
