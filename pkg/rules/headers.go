@@ -39,17 +39,6 @@ func (s HeaderSets) byName(name string) *Headers {
 	}
 }
 
-// clone returns a copy of the sets that rules can change.
-func (s HeaderSets) clone() HeaderSets {
-	if s.Request != nil {
-		s.Request = NewHeaders(s.Request.values.Clone())
-	}
-	if s.Response != nil {
-		s.Response = NewHeaders(s.Response.values.Clone())
-	}
-	return s
-}
-
 // Headers is one header set. It changes the map it was created with.
 type Headers struct {
 	values http.Header

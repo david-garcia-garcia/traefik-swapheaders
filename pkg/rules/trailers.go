@@ -5,29 +5,35 @@ import (
 	"strings"
 )
 
-// ForTrailers returns the function that runs the rules on the trailers, which are the headers
-// that a service sends after the body. It has to be called before Apply, because the rules see
-// the same headers as in the response. As in an informational response, they add no trailers
-// and log nothing.
-func (l *List) ForTrailers(sets HeaderSets) func(header http.Header) {
-	before := sets.clone()
-	return func(header http.Header) {
-		trailers := trailerNames(header)
-		if len(trailers) == 0 {
-			return
+// HasTrailers reports whether the headers of a response that has finished include trailers, which
+// are the headers that a service sends after the body.
+func HasTrailers(header http.Header) bool {
+	if len(header["Trailer"]) > 0 {
+		return true
+	}
+	for name := range header {
+		if strings.HasPrefix(name, http.TrailerPrefix) {
+			return true
 		}
+	}
+	return false
+}
 
-		response := before.Response.values
-		for key, name := range trailers {
-			response[name] = cloneValues(header[key])
-		}
-		l.ApplyInformational(before, response)
-		for key, name := range trailers {
-			if values, ok := response[name]; ok {
-				header[key] = values
-			} else {
-				delete(header, key)
-			}
+// ApplyTrailers runs every rule on the trailers. The sets are the ones that the response had
+// before the rules, so that a trailer gets the same decisions as a header. As in an informational
+// response, the rules add no trailers and log nothing.
+func (l *List) ApplyTrailers(before HeaderSets, header http.Header) {
+	trailers := trailerNames(header)
+	response := before.Response.values
+	for key, name := range trailers {
+		response[name] = cloneValues(header[key])
+	}
+	l.ApplyInformational(before, response)
+	for key, name := range trailers {
+		if values, ok := response[name]; ok {
+			header[key] = values
+		} else {
+			delete(header, key)
 		}
 	}
 }
