@@ -2,12 +2,14 @@ package traefik_swapheaders
 
 import (
 	"context"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"regexp"
 	"testing"
 
 	"github.com/david-garcia-garcia/traefik-swapheaders/pkg/interceptor"
+	"github.com/david-garcia-garcia/traefik-swapheaders/pkg/rules"
 )
 
 const (
@@ -270,13 +272,27 @@ func contains(slice []string, item string) bool {
 	return false
 }
 
-func TestResponseHeaderInterceptor_WriteHeader(t *testing.T) {
+// compileTestRules returns a list with one delete rule.
+func compileTestRules(t *testing.T, phase rules.Phase) *rules.List {
+	t.Helper()
+
+	target := rules.SetRequest
+	if phase == rules.OnResponse {
+		target = rules.SetResponse
+	}
+	configured := []rules.Rule{{Action: rules.ActionDelete, Target: target, HeaderRegex: "^x-test-"}}
+	list, err := rules.Compile(phase, rules.Shortcut{}, configured, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return list
+}
+
+func TestInterceptor_WriteHeader(t *testing.T) {
 	t.Run("OnlyWritesHeaderOnce", func(t *testing.T) {
 		rr := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/test", nil)
-		regex := regexp.MustCompile("^x-test-")
-
-		headerInterceptor := interceptor.NewResponseHeaderInterceptor(rr, req, regex, nil)
+		headerInterceptor := interceptor.New(rr, req, compileTestRules(t, rules.OnRequest), compileTestRules(t, rules.OnResponse))
 
 		// First call
 		headerInterceptor.WriteHeader(http.StatusOK)
@@ -292,13 +308,11 @@ func TestResponseHeaderInterceptor_WriteHeader(t *testing.T) {
 	})
 }
 
-func TestResponseHeaderInterceptor_Write(t *testing.T) {
+func TestInterceptor_Write(t *testing.T) {
 	t.Run("CallsWriteHeaderIfNotCalled", func(t *testing.T) {
 		rr := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/test", nil)
-		regex := regexp.MustCompile("^x-test-")
-
-		headerInterceptor := interceptor.NewResponseHeaderInterceptor(rr, req, regex, nil)
+		headerInterceptor := interceptor.New(rr, req, compileTestRules(t, rules.OnRequest), compileTestRules(t, rules.OnResponse))
 
 		// Write without calling WriteHeader first
 		if _, err := headerInterceptor.Write([]byte("test")); err != nil {
