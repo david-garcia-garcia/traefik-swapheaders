@@ -141,7 +141,7 @@ func (r *Interceptor) Write(b []byte) (int, error) {
 // Traefik runs plugins in Yaegi, which hides Flush from the reverse proxy, so Write
 // flushes in the same cases as httputil.ReverseProxy: event streams and unknown length.
 func (r *Interceptor) isStreaming() bool {
-	header := r.ResponseWriter.Header()
+	header := r.Header()
 	return header.Get("Content-Length") == "" || strings.HasPrefix(header.Get("Content-Type"), "text/event-stream")
 }
 

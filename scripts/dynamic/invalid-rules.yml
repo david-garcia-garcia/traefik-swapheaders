@@ -1,0 +1,22 @@
+# Invalid rules used by integration-rules.Tests.ps1. Traefik must not enable any of these routers.
+http:
+  routers:
+    invalid-unknown-action: {rule: "Path(`/invalid/unknown-action`)", entryPoints: [web], middlewares: [invalid-unknown-action], service: echo@file}
+    invalid-misspelled-field: {rule: "Path(`/invalid/misspelled-field`)", entryPoints: [web], middlewares: [invalid-misspelled-field], service: echo@file}
+    invalid-missing-field: {rule: "Path(`/invalid/missing-field`)", entryPoints: [web], middlewares: [invalid-missing-field], service: echo@file}
+    invalid-unused-field: {rule: "Path(`/invalid/unused-field`)", entryPoints: [web], middlewares: [invalid-unused-field], service: echo@file}
+    invalid-two-matchers: {rule: "Path(`/invalid/two-matchers`)", entryPoints: [web], middlewares: [invalid-two-matchers], service: echo@file}
+    invalid-invalid-regex: {rule: "Path(`/invalid/invalid-regex`)", entryPoints: [web], middlewares: [invalid-invalid-regex], service: echo@file}
+    invalid-response-too-early: {rule: "Path(`/invalid/response-too-early`)", entryPoints: [web], middlewares: [invalid-response-too-early], service: echo@file}
+    invalid-read-only-set: {rule: "Path(`/invalid/read-only-set`)", entryPoints: [web], middlewares: [invalid-read-only-set], service: echo@file}
+    invalid-late-host: {rule: "Path(`/invalid/late-host`)", entryPoints: [web], middlewares: [invalid-late-host], service: echo@file}
+  middlewares:
+    invalid-unknown-action: {plugin: {swapheaders: {onRequest: [{action: remove, target: request, header: A}]}}}
+    invalid-misspelled-field: {plugin: {swapheaders: {onRequest: [{action: delete, tarjet: request, header: A}]}}}
+    invalid-missing-field: {plugin: {swapheaders: {onRequest: [{action: set, target: request, header: A}]}}}
+    invalid-unused-field: {plugin: {swapheaders: {onRequest: [{action: delete, target: request, header: A, value: b}]}}}
+    invalid-two-matchers: {plugin: {swapheaders: {onRequest: [{action: delete, target: request, header: A, headerRegex: a}]}}}
+    invalid-invalid-regex: {plugin: {swapheaders: {onRequest: [{action: delete, target: request, headerRegex: "("}]}}}
+    invalid-response-too-early: {plugin: {swapheaders: {onRequest: [{action: set, target: response, header: A, value: b}]}}}
+    invalid-read-only-set: {plugin: {swapheaders: {onRequest: [{action: delete, target: originalRequest, header: A}]}}}
+    invalid-late-host: {plugin: {swapheaders: {onResponse: [{action: set, target: request, header: Host, value: b}]}}}

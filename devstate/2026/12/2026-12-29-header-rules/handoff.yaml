@@ -8,7 +8,7 @@ repoSlug: traefik-swapheaders
 destBranch: main
 qualify: qualified
 src: 77296d0d16075816
-localTests: none
+localTests: passed
 requirement: requirement.md
 comments: none
 explore: explore.md

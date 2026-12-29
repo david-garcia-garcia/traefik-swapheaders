@@ -1,6 +1,15 @@
 displayName: SwapHeaders
 type: middleware
 import: github.com/david-garcia-garcia/traefik-swapheaders
-summary: Moves response headers to request headers based on a regex pattern for observability in access logs
+summary: Changes request and response headers with ordered rules, and logs response headers in the access log without sending them to clients
 testData:
   responseHeaderToRequestRegex: "^x-test-"
+  onRequest:
+    - action: set
+      target: request
+      header: X-Example
+      value: example
+  onResponse:
+    - action: delete
+      target: response
+      header: Server

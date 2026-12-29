@@ -1,6 +1,10 @@
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlsplit, parse_qs
+import base64
+import hashlib
 import json
 import threading
+import time
 
 class HeaderHandler(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -36,9 +40,74 @@ class MirrorHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass  # Suppress default logging
 
+class EchoHandler(BaseHTTPRequestHandler):
+    """Returns what it received as JSON, and responds as the query asks for:
+    h=Name:value adds a response header, hint=Name:value a header of a previous 103 response,
+    status=404 changes the status, and stream=1 sends an event and keeps the response open.
+    """
+    protocol_version = "HTTP/1.1"
+
+    def respond(self):
+        query = parse_qs(urlsplit(self.path).query)
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
+
+        if self.headers.get("Upgrade") == "websocket":
+            return self.accept_websocket()
+
+        if "hint" in query:
+            self.send_response_only(103)
+            self.send_query_headers(query["hint"])
+            self.end_headers()
+
+        received = {}
+        for name, value in self.headers.items():
+            received.setdefault(name.lower(), []).append(value)
+        content = json.dumps({"headers": received, "body": body, "method": self.command}).encode()
+
+        self.send_response(int(query.get("status", ["200"])[0]))
+        self.send_query_headers(query.get("h", []))
+        if "stream" in query:
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(b"data: first\n\n")
+            self.wfile.flush()
+            time.sleep(5)
+            self.wfile.write(b"data: last\n\n")
+            self.close_connection = True
+            return
+
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(content)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(content)
+
+    do_GET = do_HEAD = do_POST = respond
+
+    def send_query_headers(self, headers):
+        for header in headers:
+            name, value = header.split(":", 1)
+            self.send_header(name, value)
+
+    def accept_websocket(self):
+        # Accepts the upgrade, sends the received headers as raw bytes and closes
+        key = self.headers["Sec-WebSocket-Key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+        self.send_response_only(101)
+        self.send_header("Upgrade", "websocket")
+        self.send_header("Connection", "Upgrade")
+        self.send_header("Sec-WebSocket-Accept", base64.b64encode(hashlib.sha1(key.encode()).digest()).decode())
+        self.end_headers()
+        self.wfile.write(("upgraded:" + self.headers.get("X-Early", "")).encode())
+        self.close_connection = True
+
+    def log_message(self, format, *args):
+        pass  # Suppress default logging
+
 if __name__ == "__main__":
-    mirror = HTTPServer(("0.0.0.0", 8081), MirrorHandler)
-    threading.Thread(target=mirror.serve_forever, daemon=True).start()
-    server = HTTPServer(("0.0.0.0", 8080), HeaderHandler)
+    for port, handler in ((8081, MirrorHandler), (8082, EchoHandler)):
+        server = ThreadingHTTPServer(("0.0.0.0", port), handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+    server = ThreadingHTTPServer(("0.0.0.0", 8080), HeaderHandler)
     print("Server starting on port 8080...")
     server.serve_forever()

@@ -100,7 +100,7 @@ jobs:
       shell: pwsh
       run: |
         Import-Module Pester -Force
-        Invoke-Pester -Path ./scripts/integration-tests.Tests.ps1 -Output Detailed
+        Invoke-Pester -Path ./scripts -Output Detailed -CI
     - name: Show logs on failure
       if: failure()
       run: |
