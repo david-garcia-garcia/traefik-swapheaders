@@ -24,7 +24,6 @@ http:
     rules-inner: {rule: "PathPrefix(`/rules/inner`)", entryPoints: [web], middlewares: [rules-inner, other-headers], service: echo}
     rules-outer: {rule: "PathPrefix(`/rules/outer`)", entryPoints: [web], middlewares: [other-headers, rules-inner], service: echo}
     rules-twice: {rule: "PathPrefix(`/rules/twice`)", entryPoints: [web], middlewares: [rules-twice-first, rules-twice-second], service: echo}
-    rules-shortcut: {rule: "PathPrefix(`/rules/shortcut`)", entryPoints: [web], middlewares: [rules-shortcut], service: echo}
     rules-compress: {rule: "PathPrefix(`/rules/compress`)", entryPoints: [web], middlewares: [compress, rules-id], service: echo}
     rules-inner-compress: {rule: "PathPrefix(`/rules/inner-compress`)", entryPoints: [web], middlewares: [rules-id, compress], service: echo}
     rules-mirror: {rule: "PathPrefix(`/rules/mirror`)", entryPoints: [web], middlewares: [rules-id, compress], service: echo-mirrored}
@@ -144,6 +143,8 @@ http:
             - {action: delete, target: response, header: X-Secret}
             - {action: move, from: response, to: request, header: X-App-User}
             - {action: set, target: response, header: X-Added, value: "1"}
+            - {action: replace, target: response, headerRegex: "^x-token", pattern: secret, replacement: "***"}
+            - {action: copy, from: response, to: request, headerRegex: "^x-token", append: true}
     rules-host-set:
       plugin:
         swapheaders:
@@ -204,14 +205,6 @@ http:
         swapheaders:
           onRequest: [{action: set, target: request, header: X-Chain, value: second, append: true, separator: ","}]
           onResponse: [{action: set, target: response, header: X-Chain, value: second, append: true, separator: ","}]
-    rules-shortcut:
-      plugin:
-        swapheaders:
-          debug: true # does not exist any more, so it must only be a warning
-          responseHeaderToRequestRegex: "^x-app-"
-          onRequest: [{action: copy, from: originalRequest, to: request, header: X-App-User, toHeader: X-Claimed-User}]
-          onResponse: [{action: case, target: request, header: X-App-User, value: upper}]
-
     other-headers:
       headers:
         customRequestHeaders: {X-Other-Request: other}

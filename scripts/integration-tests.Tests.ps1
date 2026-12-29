@@ -185,7 +185,7 @@ Describe "Traefik SwapHeaders Plugin Integration Tests" {
             $logEntry.'request_X-Metrics-RequestId' | Should -BeNullOrEmpty
         }
         
-        It "Should keep request headers when removeMatchingRequestHeaders is false" {
+        It "Should keep request headers without the delete rule" {
             $result = Invoke-TestRequest -Uri "$script:BaseUrl/keep/silent" -Headers $script:ForgedHeaders
             $result.StatusCode | Should -Be 200
             ($result.Content | ConvertFrom-Json).receivedMetrics | Should -Be "forged"

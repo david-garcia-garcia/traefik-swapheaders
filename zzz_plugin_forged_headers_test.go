@@ -13,7 +13,7 @@ func TestPlugin_ForgedRequestHeaders(t *testing.T) {
 
 	tests := []struct {
 		name            string
-		keep            bool // turns removeMatchingRequestHeaders off
+		keep            bool // leaves out the rule that deletes the values of the client
 		responseHeaders map[string]string
 		wantReceived    []string
 		wantLogged      []string
@@ -27,11 +27,17 @@ func TestPlugin_ForgedRequestHeaders(t *testing.T) {
 			name: "RemovedWithoutMatchingResponseHeader",
 		},
 		{
-			name:            "KeptWhenDisabled",
+			name:            "OverwrittenWithoutDeleteRule",
 			keep:            true,
 			responseHeaders: map[string]string{testMetricsHeader: testMetricsValue},
 			wantReceived:    []string{forged},
-			wantLogged:      []string{forged, testMetricsValue},
+			wantLogged:      []string{testMetricsValue},
+		},
+		{
+			name:         "LoggedWithoutDeleteRule",
+			keep:         true,
+			wantReceived: []string{forged},
+			wantLogged:   []string{forged},
 		},
 	}
 
@@ -43,10 +49,9 @@ func TestPlugin_ForgedRequestHeaders(t *testing.T) {
 				(&testHandler{responseHeaders: tt.responseHeaders}).ServeHTTP(rw, req)
 			})
 
-			cfg := CreateConfig()
-			cfg.ResponseHeaderToRequestRegex = testHeaderRegex
+			cfg := newLoggingConfig(testHeaderRegex)
 			if tt.keep {
-				cfg.RemoveMatchingRequestHeaders = false
+				cfg.OnRequest = nil
 			}
 			plugin, err := New(context.Background(), next, cfg, pluginName)
 			if err != nil {

@@ -8,8 +8,8 @@
 ## 2. Plugin
 
 - [x] 2.1 Run both phases from the interceptor, including 1xx, empty responses and `Host`
-- [x] 2.2 Translate the legacy options to rules and keep their existing tests passing unchanged
-- [x] 2.3 Warn about unknown options and about forgeable logged values
+- [x] 2.2 Remove the options of the first versions and express their tests with rules
+- [x] 2.3 Reject unknown options and warn about forgeable logged values
 - [x] 2.4 Cover phases, header sets, isolation and concurrency with Go tests
 
 ## 3. Integration

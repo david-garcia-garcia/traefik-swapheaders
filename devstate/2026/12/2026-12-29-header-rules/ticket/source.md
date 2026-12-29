@@ -41,13 +41,15 @@ The phase (when a rule runs) and the header set (what it acts on) are different 
 
 ## Informational responses
 
-On 1xx responses only `delete` and `move` out of the response apply. The rest wait for the final response.
+On 1xx responses rules change and remove headers but add none, and nothing is logged. The final response gets every rule.
+(Changed after code review: applying only `delete` and `move` could log a value before its redaction.)
 
-## Compatibility
+## No compatibility (changed by the owner after the first implementation)
 
-`responseHeaderToRequestRegex` and `removeMatchingRequestHeaders` keep working exactly as today, translated to rules that run
-first. Log a warning at startup when a rule copies or moves a response header to the request without a matching
-`onRequest` delete, because clients could then forge the logged value.
+This is a fresh start, not something on top of the previous move. `responseHeaderToRequestRegex` and
+`removeMatchingRequestHeaders` are removed. Unknown options fail at startup, so an old configuration cannot start silently
+without hiding its headers. Log a warning at startup when a rule copies or moves a response header to the request without a
+matching `onRequest` delete, because clients could then forge the logged value.
 
 ## Also fix
 

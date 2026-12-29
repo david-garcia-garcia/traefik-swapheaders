@@ -10,6 +10,7 @@ http:
     invalid-response-too-early: {rule: "Path(`/invalid/response-too-early`)", entryPoints: [web], middlewares: [invalid-response-too-early], service: echo@file}
     invalid-read-only-set: {rule: "Path(`/invalid/read-only-set`)", entryPoints: [web], middlewares: [invalid-read-only-set], service: echo@file}
     invalid-late-host: {rule: "Path(`/invalid/late-host`)", entryPoints: [web], middlewares: [invalid-late-host], service: echo@file}
+    invalid-unknown-option: {rule: "Path(`/invalid/unknown-option`)", entryPoints: [web], middlewares: [invalid-unknown-option], service: echo@file}
   middlewares:
     invalid-unknown-action: {plugin: {swapheaders: {onRequest: [{action: remove, target: request, header: A}]}}}
     invalid-misspelled-field: {plugin: {swapheaders: {onRequest: [{action: delete, tarjet: request, header: A}]}}}
@@ -20,3 +21,5 @@ http:
     invalid-response-too-early: {plugin: {swapheaders: {onRequest: [{action: set, target: response, header: A, value: b}]}}}
     invalid-read-only-set: {plugin: {swapheaders: {onRequest: [{action: delete, target: originalRequest, header: A}]}}}
     invalid-late-host: {plugin: {swapheaders: {onResponse: [{action: set, target: request, header: Host, value: b}]}}}
+    # An option of the first versions. Ignoring it would send the headers to the client
+    invalid-unknown-option: {plugin: {swapheaders: {responseHeaderToRequestRegex: "^x-app-"}}}

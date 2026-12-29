@@ -11,7 +11,7 @@ import (
 
 func compileForTest(t *testing.T, phase Phase, configured ...Rule) *List {
 	t.Helper()
-	list, err := Compile(phase, Shortcut{}, configured, newTestLogger())
+	list, err := Compile(phase, configured, newTestLogger())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,21 +265,24 @@ func TestList_CopiedValuesAreNotShared(t *testing.T) {
 func TestList_ApplyInformational(t *testing.T) {
 	list := compileForTest(t, OnResponse,
 		Rule{Action: "set", Target: "response", Header: "Added", Value: "1"},
-		Rule{Action: "case", Target: "response", Header: "Link", Value: "upper"},
-		Rule{Action: "copy", From: "response", To: "request", Header: "Link"},
-		Rule{Action: "delete", Target: "request", Header: "Kept"},
+		Rule{Action: "replace", Target: "response", Header: "Token", Pattern: "secret", Replacement: "***"},
+		Rule{Action: "copy", From: "response", To: "request", Header: "Token"},
 		Rule{Action: "delete", Target: "response", Header: "Deleted"},
 		Rule{Action: "move", From: "response", To: "request", Header: "Moved"},
+		Rule{Action: "delete", Target: "request", Header: "Kept"},
 	)
 	request := http.Header{"Kept": {"1"}}
-	response := http.Header{"Link": {"a"}, "Deleted": {"1"}, "Moved": {"1"}}
-	list.ApplyInformational(HeaderSets{Request: NewHeaders(request), Response: NewHeaders(response)})
+	response := http.Header{"Link": {"a"}, "Token": {"secret"}, "Deleted": {"1"}, "Moved": {"1"}}
+	before := list.ApplyInformational(HeaderSets{Request: NewHeaders(request)}, response)
 
-	if want := (http.Header{"Link": {"a"}}); !reflect.DeepEqual(response, want) {
+	if want := (http.Header{"Link": {"a"}, "Token": {"***"}}); !reflect.DeepEqual(response, want) {
 		t.Errorf("expected response %v, got %v", want, response)
 	}
-	if want := (http.Header{"Kept": {"1"}, "Moved": {"1"}}); !reflect.DeepEqual(request, want) {
-		t.Errorf("expected request %v, got %v", want, request)
+	if want := (http.Header{"Kept": {"1"}}); !reflect.DeepEqual(request, want) {
+		t.Errorf("expected the request to stay %v, got %v", want, request)
+	}
+	if want := (http.Header{"Link": {"a"}, "Token": {"secret"}, "Deleted": {"1"}, "Moved": {"1"}}); !reflect.DeepEqual(before, want) {
+		t.Errorf("expected the previous headers %v, got %v", want, before)
 	}
 }
 
@@ -317,7 +320,7 @@ func TestHeaders_ApplyChanges(t *testing.T) {
 func TestList_LogsAppliedRulesWithoutValues(t *testing.T) {
 	var output bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&output, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	list, err := Compile(OnRequest, Shortcut{}, []Rule{
+	list, err := Compile(OnRequest, []Rule{
 		{Action: "delete", Target: "request", Header: "Missing"},
 		{Action: "delete", Target: "request", Header: "Authorization"},
 	}, logger)
@@ -325,10 +328,10 @@ func TestList_LogsAppliedRulesWithoutValues(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	list.Apply(HeaderSets{Request: NewHeaders(http.Header{"Authorization": {"secret"}})})
+	list.Apply(HeaderSets{Request: NewHeaders(http.Header{"Authorization": {"secret"}}), Path: "/logged/path"})
 	logged := output.String()
-	if !strings.Contains(logged, "onRequest[1]") || !strings.Contains(logged, "Authorization") {
-		t.Errorf("expected the applied rule and its header, got %q", logged)
+	if !strings.Contains(logged, "onRequest[1]") || !strings.Contains(logged, "Authorization") || !strings.Contains(logged, "/logged/path") {
+		t.Errorf("expected the applied rule, its header and the path, got %q", logged)
 	}
 	if strings.Contains(logged, "onRequest[0]") || strings.Contains(logged, "secret") {
 		t.Errorf("expected neither rules without effect nor values, got %q", logged)

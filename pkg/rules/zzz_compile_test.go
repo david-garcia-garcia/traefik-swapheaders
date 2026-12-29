@@ -49,6 +49,8 @@ func TestCompile_RejectsInvalidRules(t *testing.T) {
 		{"InvalidHeaderRegex", OnRequest, Rule{Action: "delete", Target: "request", HeaderRegex: "("}, `invalid headerRegex "("`},
 		{"InvalidPattern", OnRequest, Rule{Action: "replace", Target: "request", Header: "A", Pattern: "["}, `invalid pattern "["`},
 		{"LineBreakInValue", OnRequest, Rule{Action: "set", Target: "request", Header: "A", Value: "1\r\nB: 2"}, "line breaks"},
+		{"CarriageReturnInValue", OnRequest, Rule{Action: "set", Target: "request", Header: "A", Value: "1\r"}, "line breaks"},
+		{"NullInValue", OnRequest, Rule{Action: "set", Target: "request", Header: "A", Value: "1\x00"}, "line breaks"},
 		{"LineBreakInReplacement", OnRequest, Rule{Action: "replace", Target: "request", Header: "A", Pattern: "a", Replacement: "\n"}, "line breaks"},
 		{"LineBreakInSeparator", OnRequest, Rule{Action: "set", Target: "request", Header: "A", Value: "1", Append: true, Separator: "\n"}, "line breaks"},
 		{"SeparatorWithoutAppend", OnRequest, Rule{Action: "set", Target: "request", Header: "A", Value: "1", Separator: ","}, "separator needs append"},
@@ -67,6 +69,8 @@ func TestCompile_RejectsInvalidRules(t *testing.T) {
 		{"SetResponseHost", OnResponse, Rule{Action: "set", Target: "response", Header: "host", Value: "a"}, "a response has no Host"},
 		{"CopyHostToResponseHost", OnResponse, Rule{Action: "copy", From: "request", To: "response", Header: "Host"}, "a response has no Host"},
 		{"CopyResponseHost", OnResponse, Rule{Action: "copy", From: "response", To: "request", Header: "Host", ToHeader: "A"}, "a response has no Host"},
+		{"AppendToHost", OnRequest, Rule{Action: "set", Target: "request", Header: "Host", Value: "a", Append: true}, "only one Host"},
+		{"AppendCopyToHost", OnRequest, Rule{Action: "copy", From: "request", To: "request", Header: "A", ToHeader: "Host", Append: true}, "only one Host"},
 		{"SetRequestHostInOnResponse", OnResponse, Rule{Action: "set", Target: "request", Header: "Host", Value: "a"}, "no effect in onResponse"},
 		{"MoveRequestHostInOnResponse", OnResponse, Rule{Action: "move", From: "request", To: "response", Header: "Host", ToHeader: "A"}, "no effect in onResponse"},
 		{"WriteRequestHostInOnResponse", OnResponse, Rule{Action: "copy", From: "response", To: "request", Header: "A", ToHeader: "HOST"}, "no effect in onResponse"},
@@ -75,7 +79,7 @@ func TestCompile_RejectsInvalidRules(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			valid := Rule{Action: "delete", Target: "request", Header: "Valid"}
-			_, err := Compile(tt.phase, Shortcut{}, []Rule{valid, tt.rule}, newTestLogger())
+			_, err := Compile(tt.phase, []Rule{valid, tt.rule}, newTestLogger())
 			if err == nil {
 				t.Fatal("expected an error")
 			}
@@ -107,18 +111,10 @@ func TestCompile_AcceptsValidRules(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, err := Compile(tt.phase, Shortcut{}, []Rule{tt.rule}, newTestLogger()); err != nil {
+			if _, err := Compile(tt.phase, []Rule{tt.rule}, newTestLogger()); err != nil {
 				t.Errorf("expected no error, got %v", err)
 			}
 		})
-	}
-}
-
-func TestCompile_ShortcutErrorsNameTheOption(t *testing.T) {
-	shortcut := Shortcut{Option: "someOption", Rules: []Rule{{Action: "nope"}}}
-	_, err := Compile(OnRequest, shortcut, nil, newTestLogger())
-	if err == nil || !strings.HasPrefix(err.Error(), "someOption: ") {
-		t.Errorf("expected an error that names the option, got %v", err)
 	}
 }
 
@@ -153,12 +149,11 @@ func TestForgeableRules(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			onRequest, err := Compile(OnRequest, Shortcut{}, tt.onRequest, newTestLogger())
+			onRequest, err := Compile(OnRequest, tt.onRequest, newTestLogger())
 			if err != nil {
 				t.Fatal(err)
 			}
-			// The shortcut writes to the request too, and must never be reported
-			onResponse, err := Compile(OnResponse, Shortcut{Rules: []Rule{logRegex}}, []Rule{tt.onResponse}, newTestLogger())
+			onResponse, err := Compile(OnResponse, []Rule{tt.onResponse}, newTestLogger())
 			if err != nil {
 				t.Fatal(err)
 			}

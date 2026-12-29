@@ -3,8 +3,10 @@ package traefik_swapheaders
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"strings"
 	"sync"
@@ -174,6 +176,7 @@ func TestPlugin_Rules_ApplyHoweverTheResponseEnds(t *testing.T) {
 		{"Write", func(rw http.ResponseWriter, _ *http.Request) { _, _ = rw.Write([]byte("body")) }},
 		{"Flush", func(rw http.ResponseWriter, _ *http.Request) { rw.(http.Flusher).Flush() }},
 		{"Nothing", func(http.ResponseWriter, *http.Request) {}},
+		{"SwitchingProtocols", func(rw http.ResponseWriter, _ *http.Request) { rw.WriteHeader(http.StatusSwitchingProtocols) }},
 		{"Twice", func(rw http.ResponseWriter, _ *http.Request) {
 			rw.WriteHeader(http.StatusOK)
 			rw.WriteHeader(http.StatusBadGateway)
@@ -224,19 +227,6 @@ func TestPlugin_Rules_LogWhatARequestChangedWhenTheHandlerPanics(t *testing.T) {
 	assertHeader(t, "logged", req.Header, "X-Late")
 }
 
-func TestPlugin_Rules_RunAfterTheShortcut(t *testing.T) {
-	cfg := CreateConfig()
-	cfg.ResponseHeaderToRequestRegex = testAppHeaderRegex
-	cfg.OnRequest = []rules.Rule{{Action: "copy", From: "originalRequest", To: "request", Header: testMetricsHeader, ToHeader: "X-Claimed"}}
-	cfg.OnResponse = []rules.Rule{{Action: "case", Target: "request", Header: testMetricsHeader, Value: "upper"}}
-
-	result := serveWithRules(t, cfg, newRulesRequest(http.Header{testMetricsHeader: {"forged"}}), respondWith(http.Header{testMetricsHeader: {"real"}}))
-	assertHeader(t, "backend", result.backend, testMetricsHeader)
-	assertHeader(t, "backend", result.backend, "X-Claimed", "forged")
-	assertHeader(t, "logged", result.logged, testMetricsHeader, "REAL")
-	assertHeader(t, "client", result.client, testMetricsHeader)
-}
-
 func TestPlugin_Rules_InvalidRuleStopsThePlugin(t *testing.T) {
 	invalid := []rules.Rule{{Action: "set", Target: "request", Header: "A"}}
 	for phase, cfg := range map[string]*Config{"onRequest": {OnRequest: invalid}, "onResponse": {OnResponse: invalid}} {
@@ -247,11 +237,52 @@ func TestPlugin_Rules_InvalidRuleStopsThePlugin(t *testing.T) {
 	}
 }
 
-func TestPlugin_Rules_UnknownOptionIsNotAnError(t *testing.T) {
+func TestPlugin_Rules_WarnsAboutForgeableValues(t *testing.T) {
+	forgeable := newLoggingConfig(testAppHeaderRegex)
+	forgeable.OnRequest = nil
+
+	for name, cfg := range map[string]*Config{"WithDelete": newLoggingConfig(testAppHeaderRegex), "WithoutDelete": forgeable} {
+		t.Run(name, func(t *testing.T) {
+			output := captureStdout(t, func() {
+				if _, err := New(context.Background(), http.NotFoundHandler(), cfg, pluginName); err != nil {
+					t.Error(err)
+				}
+			})
+			warned := strings.Contains(output, "forge") && strings.Contains(output, "onResponse[0]")
+			if want := name == "WithoutDelete"; warned != want {
+				t.Errorf("expected a warning: %v, got %q", want, output)
+			}
+		})
+	}
+}
+
+// captureStdout returns what run writes to the standard output, where the plugin logs.
+func captureStdout(t *testing.T, run func()) string {
+	t.Helper()
+
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout := os.Stdout
+	os.Stdout = writer
+	defer func() { os.Stdout = stdout }()
+	run()
+	_ = writer.Close()
+
+	output, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(output)
+}
+
+func TestPlugin_Rules_UnknownOptionStopsThePlugin(t *testing.T) {
 	cfg := CreateConfig()
-	cfg.Unknown = map[string]interface{}{"debug": true}
-	if _, err := New(context.Background(), http.NotFoundHandler(), cfg, pluginName); err != nil {
-		t.Errorf("expected no error, got %v", err)
+	cfg.Unknown = map[string]interface{}{"responseHeaderToRequestRegex": "^x-app-", "debug": true}
+	_, err := New(context.Background(), http.NotFoundHandler(), cfg, pluginName)
+	if want := pluginName + ": unknown options: debug, responseHeaderToRequestRegex"; err == nil || err.Error() != want {
+		t.Errorf("expected %q, got %v", want, err)
 	}
 }
 

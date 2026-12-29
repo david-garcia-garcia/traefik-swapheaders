@@ -41,6 +41,12 @@ func TestPlugin_Rules_EarlyHints(t *testing.T) {
 		{Action: "set", Target: "response", Header: "X-Added", Value: "1", Append: true},
 	}
 
+	// A value that is only sent with the hints must not be logged, and even less without the replace
+	cfg.OnResponse = append(cfg.OnResponse,
+		rules.Rule{Action: "replace", Target: "response", HeaderRegex: "^x-token", Pattern: "secret", Replacement: "***"},
+		rules.Rule{Action: "move", From: "response", To: "request", HeaderRegex: "^x-token", Append: true},
+	)
+
 	endings := map[string]http.HandlerFunc{
 		"FinalWriteHeader": func(rw http.ResponseWriter, _ *http.Request) { rw.WriteHeader(http.StatusOK) },
 		"FinalImplicit":    func(http.ResponseWriter, *http.Request) {},
@@ -54,7 +60,10 @@ func TestPlugin_Rules_EarlyHints(t *testing.T) {
 			}
 			server, logged := newRulesServer(t, cfg, func(rw http.ResponseWriter, r *http.Request) {
 				setHeaders(rw, "hint")
+				rw.Header().Set("X-Token", "secret")
+				rw.Header().Set("X-Token-Hint", "secret")
 				rw.WriteHeader(http.StatusEarlyHints)
+				rw.Header().Del("X-Token-Hint")
 				setHeaders(rw, "final")
 				end(rw, r)
 			})
@@ -81,7 +90,11 @@ func TestPlugin_Rules_EarlyHints(t *testing.T) {
 			assertHeader(t, "client", resp.Header, "Server")
 			assertHeader(t, "client", resp.Header, "X-App-User")
 			assertHeader(t, "client", resp.Header, "X-Added", "1")
-			assertHeader(t, "logged", <-logged, "X-App-User", "final")
+			header := <-logged
+			assertHeader(t, "logged", header, "X-App-User", "final")
+			assertHeader(t, "logged", header, "X-Token", "***") // set before the hints, and kept for the final response
+			assertHeader(t, "logged", header, "X-Token-Hint")
+			assertHeader(t, "hint", hints, "X-Token")
 		})
 	}
 }
@@ -123,25 +136,39 @@ func TestPlugin_Rules_UpgradesKeepWorking(t *testing.T) {
 	assertHeader(t, "logged", header, "X-Late")
 }
 
-func TestPlugin_Rules_StreamsWhenOnlyRequestRulesAreConfigured(t *testing.T) {
-	cfg := CreateConfig()
-	cfg.OnRequest = []rules.Rule{{Action: "set", Target: "request", Header: "X-Early", Value: "1"}}
+func TestPlugin_Rules_StreamWithoutBuffering(t *testing.T) {
+	flush := func(rw http.ResponseWriter) { rw.(http.Flusher).Flush() }
+	requestRule := rules.Rule{Action: "set", Target: "request", Header: "X-Early", Value: "1"}
 
-	release := make(chan struct{})
-	server, _ := newRulesServer(t, cfg, func(rw http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(rw, "data\n")
-		rw.(http.Flusher).Flush()
-		<-release
-	})
-	t.Cleanup(func() { close(release) })
-
-	client := &http.Client{Timeout: 5 * time.Second}
-	resp, err := client.Get(server.URL)
-	if err != nil {
-		t.Fatal(err)
+	tests := []struct {
+		name  string
+		cfg   *Config
+		flush func(http.ResponseWriter)
+	}{
+		{"OnlyRequestRules", &Config{OnRequest: []rules.Rule{requestRule}}, flush},
+		{"ResponseRules", &Config{OnResponse: []rules.Rule{requestRule}}, flush},
+		// The reverse proxy cannot flush through Yaegi, so the plugin does it on each write
+		{"ResponseRulesWithoutFlush", &Config{OnResponse: []rules.Rule{requestRule}}, func(http.ResponseWriter) {}},
 	}
-	defer func() { _ = resp.Body.Close() }()
-	if line, err := bufio.NewReader(resp.Body).ReadString('\n'); err != nil || line != "data\n" {
-		t.Errorf("expected the data while the handler is still running, got %q (error: %v)", line, err)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			release := make(chan struct{})
+			server, _ := newRulesServer(t, tt.cfg, func(rw http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(rw, "data\n")
+				tt.flush(rw)
+				<-release
+			})
+			t.Cleanup(func() { close(release) })
+
+			client := &http.Client{Timeout: 5 * time.Second}
+			resp, err := client.Get(server.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = resp.Body.Close() }()
+			if line, err := bufio.NewReader(resp.Body).ReadString('\n'); err != nil || line != "data\n" {
+				t.Errorf("expected the data while the handler is still running, got %q (error: %v)", line, err)
+			}
+		})
 	}
 }

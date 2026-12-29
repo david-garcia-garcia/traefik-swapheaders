@@ -1,10 +1,10 @@
-# core_middleware_headers_rules
+# core_middleware_headers_rules Specification
 
 ## Purpose
 
 Header rules that the middleware applies to requests and responses.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Rules run in an explicit phase and order
 
@@ -54,27 +54,37 @@ The middleware SHALL treat `Host` as a request header that only a literal name s
 
 ### Requirement: Invalid rules stop the middleware from loading
 
-The middleware SHALL reject unknown actions, missing fields, and unknown or unused fields of a rule, with an error that names the phase and the index of the rule.
+The middleware SHALL reject unknown actions, missing fields, and unknown or unused fields of a rule, with an error that names the phase and the index of the rule. It SHALL also reject unknown options outside the rules.
 
 #### Scenario: Misspelled field
 
 - **WHEN** a rule contains `tarjet: request`
 - **THEN** the middleware does not load and the error names `tarjet`
 
-### Requirement: Informational responses only lose headers
+#### Scenario: Unknown option
 
-On a 1xx response other than 101, the middleware SHALL apply only `delete` rules on the response and `move` rules from the response. Every `onResponse` rule SHALL apply to the final response.
+- **WHEN** the configuration has an option that does not exist
+- **THEN** the middleware does not load and the error names the option
+
+### Requirement: Informational responses gain no headers
+
+On a 1xx response other than 101, the middleware SHALL apply the `onResponse` rules to the headers of that response without adding any, and SHALL NOT change the logged request. Every `onResponse` rule SHALL then apply to the final response with its own headers.
 
 #### Scenario: Early hints
 
 - **WHEN** the backend sends a `103` and then the final response
 - **THEN** a deleted header is in neither of them, and a header set by a rule is only in the final one
 
+#### Scenario: Redacted value
+
+- **WHEN** a rule redacts a response header, the next one copies it to the request, and the `103` has that header
+- **THEN** neither the client nor the access log gets the original value
+
 ### Requirement: Response headers can be logged without reaching the client
 
-`responseHeaderToRequestRegex` SHALL move the matching response headers to the logged request, and SHALL remove the matching request headers sent by the client unless `removeMatchingRequestHeaders` is false.
+The middleware SHALL allow moving response headers to the logged request, and SHALL log a warning at startup when a rule writes a response header to the request and no `onRequest` rule is known to remove the value sent by the client.
 
 #### Scenario: Forged value
 
-- **WHEN** a client sends a matching header and the backend returns none
+- **WHEN** `onRequest` deletes a header that `onResponse` moves to the request, a client sends it and the backend returns none
 - **THEN** the access log does not record the value of the client

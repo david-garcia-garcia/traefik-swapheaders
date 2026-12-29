@@ -27,7 +27,13 @@ type Interceptor struct {
 
 // New creates the interceptor of one request.
 func New(rw http.ResponseWriter, req *http.Request, onRequest, onResponse *rules.List) *Interceptor {
-	return &Interceptor{ResponseWriter: rw, req: req, onRequest: onRequest, onResponse: onResponse}
+	return &Interceptor{
+		ResponseWriter: rw,
+		req:            req,
+		onRequest:      onRequest,
+		onResponse:     onResponse,
+		sets:           rules.HeaderSets{Path: req.URL.Path},
+	}
 }
 
 // ServeNext applies the request rules, and calls the next handler with its own copy of the
@@ -56,16 +62,33 @@ func (r *Interceptor) ServeNext(next http.Handler) {
 
 	// The server sends the headers itself when the handler writes nothing
 	if !r.headersWritten && !r.hijacked {
-		r.headersWritten = true
-		r.sets.Response = rules.NewHeaders(r.Header())
-		r.onResponse.Apply(r.sets)
+		r.applyResponseRules()
+	}
+}
+
+// applyResponseRules applies the rules to the final response.
+func (r *Interceptor) applyResponseRules() {
+	r.headersWritten = true
+	r.sets.Response = rules.NewHeaders(r.Header())
+	r.onResponse.Apply(r.sets)
+}
+
+// writeInformational sends a response that comes before the final one, such as 103 Early Hints.
+func (r *Interceptor) writeInformational(code int) {
+	header := r.Header()
+	before := r.onResponse.ApplyInformational(r.sets, header)
+	r.ResponseWriter.WriteHeader(code)
+
+	// The final response uses the same map, and its rules need the headers as they were
+	for name, values := range before {
+		header[name] = values
 	}
 }
 
 // applyRequestRules returns the request for the next handler.
 func (r *Interceptor) applyRequestRules() *http.Request {
 	header := headersWithHost(r.req.Header, r.req.Host)
-	r.onRequest.Apply(rules.HeaderSets{Original: r.sets.Original, Request: rules.NewHeaders(header)})
+	r.onRequest.Apply(rules.HeaderSets{Original: r.sets.Original, Request: rules.NewHeaders(header), Path: r.sets.Path})
 
 	nextReq := r.req.WithContext(r.req.Context())
 	nextReq.Host = header.Get(rules.HostHeader)
@@ -95,9 +118,9 @@ func (r *Interceptor) updateRequestHeaders() {
 
 // headersWithHost returns a copy of the headers that also has the host, for the rules.
 func headersWithHost(header http.Header, host string) http.Header {
-	withHost := make(http.Header, len(header)+1)
-	for name, values := range header {
-		withHost[name] = append([]string(nil), values...)
+	withHost := header.Clone()
+	if withHost == nil {
+		withHost = make(http.Header)
 	}
 	delete(withHost, rules.HostHeader)
 	if host != "" {
@@ -112,16 +135,13 @@ func (r *Interceptor) WriteHeader(code int) {
 		return
 	}
 
-	r.sets.Response = rules.NewHeaders(r.Header())
-	// Informational responses (such as 103 Early Hints) come before the final
-	// one, so they must not mark the headers as written. 101 is final.
-	if code >= http.StatusOK || code == http.StatusSwitchingProtocols {
-		r.headersWritten = true
-		r.onResponse.Apply(r.sets)
-	} else {
-		r.onResponse.ApplyInformational(r.sets)
+	// 101 is final, unlike the other informational responses
+	if code < http.StatusOK && code != http.StatusSwitchingProtocols {
+		r.writeInformational(code)
+		return
 	}
 
+	r.applyResponseRules()
 	r.ResponseWriter.WriteHeader(code)
 }
 

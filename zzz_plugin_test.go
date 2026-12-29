@@ -21,6 +21,15 @@ const (
 	testAppHeaderRegex = "^x-app-"
 )
 
+// newLoggingConfig returns the rules that log the matching response headers without sending them
+// to the client, and that remove the values sent by the client.
+func newLoggingConfig(headerRegex string) *Config {
+	cfg := CreateConfig()
+	cfg.OnRequest = []rules.Rule{{Action: rules.ActionDelete, Target: rules.SetRequest, HeaderRegex: headerRegex}}
+	cfg.OnResponse = []rules.Rule{{Action: rules.ActionMove, From: rules.SetResponse, To: rules.SetRequest, HeaderRegex: headerRegex}}
+	return cfg
+}
+
 type testHandler struct {
 	responseHeaders map[string]string
 }
@@ -35,7 +44,7 @@ func (h *testHandler) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 
 func TestNew(t *testing.T) {
 	t.Run("NoNextHandler", func(t *testing.T) {
-		plugin, err := New(context.TODO(), nil, &Config{ResponseHeaderToRequestRegex: "^x-test-"}, pluginName)
+		plugin, err := New(context.TODO(), nil, newLoggingConfig("^x-test-"), pluginName)
 		if err == nil {
 			t.Errorf("expected error, but got none")
 		}
@@ -55,7 +64,7 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("InvalidRegex", func(t *testing.T) {
-		plugin, err := New(context.TODO(), &testHandler{}, &Config{ResponseHeaderToRequestRegex: "[invalid(regex"}, pluginName)
+		plugin, err := New(context.TODO(), &testHandler{}, newLoggingConfig("[invalid(regex"), pluginName)
 		if err == nil {
 			t.Errorf("expected error for invalid regex, but got none")
 		}
@@ -65,7 +74,7 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("ValidConfig", func(t *testing.T) {
-		plugin, err := New(context.TODO(), &testHandler{}, &Config{ResponseHeaderToRequestRegex: "^x-test-"}, pluginName)
+		plugin, err := New(context.TODO(), &testHandler{}, newLoggingConfig("^x-test-"), pluginName)
 		if err != nil {
 			t.Errorf("expected no error, but got: %v", err)
 		}
@@ -74,7 +83,7 @@ func TestNew(t *testing.T) {
 		}
 	})
 
-	t.Run("NoRegex", func(t *testing.T) {
+	t.Run("NoRules", func(t *testing.T) {
 		plugin, err := New(context.TODO(), &testHandler{}, &Config{}, pluginName)
 		if err != nil {
 			t.Errorf("expected no error, but got: %v", err)
@@ -95,9 +104,7 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 			},
 		}
 
-		cfg := &Config{
-			ResponseHeaderToRequestRegex: testHeaderRegex,
-		}
+		cfg := newLoggingConfig(testHeaderRegex)
 
 		plugin, err := New(context.TODO(), handler, cfg, pluginName)
 		if err != nil {
@@ -138,9 +145,7 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 			},
 		}
 
-		cfg := &Config{
-			ResponseHeaderToRequestRegex: testHeaderRegex,
-		}
+		cfg := newLoggingConfig(testHeaderRegex)
 
 		plugin, err := New(context.TODO(), handler, cfg, pluginName)
 		if err != nil {
@@ -171,9 +176,7 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 			},
 		}
 
-		cfg := &Config{
-			ResponseHeaderToRequestRegex: testHeaderRegex,
-		}
+		cfg := newLoggingConfig(testHeaderRegex)
 
 		plugin, err := New(context.TODO(), handler, cfg, pluginName)
 		if err != nil {
@@ -194,16 +197,14 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 		}
 	})
 
-	t.Run("NoRegexConfigured", func(t *testing.T) {
+	t.Run("NoRules", func(t *testing.T) {
 		handler := &testHandler{
 			responseHeaders: map[string]string{
 				testMetricsHeader: testKeptValue,
 			},
 		}
 
-		cfg := &Config{
-			ResponseHeaderToRequestRegex: "",
-		}
+		cfg := CreateConfig()
 
 		plugin, err := New(context.TODO(), handler, cfg, pluginName)
 		if err != nil {
@@ -215,9 +216,9 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 
 		plugin.ServeHTTP(rr, req)
 
-		// Headers should NOT be moved when no regex is configured
+		// Headers should NOT be moved when there are no rules
 		if req.Header.Get(testMetricsHeader) != "" {
-			t.Errorf("expected X-App-Metrics NOT in request headers when no regex, got: %s", req.Header.Get(testMetricsHeader))
+			t.Errorf("expected X-App-Metrics NOT in request headers without rules, got: %s", req.Header.Get(testMetricsHeader))
 		}
 
 		// Headers should remain in response
@@ -233,9 +234,7 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 			rw.WriteHeader(http.StatusOK)
 		})
 
-		cfg := &Config{
-			ResponseHeaderToRequestRegex: testAppHeaderRegex,
-		}
+		cfg := newLoggingConfig(testAppHeaderRegex)
 
 		plugin, err := New(context.TODO(), handler, cfg, pluginName)
 		if err != nil {
@@ -281,7 +280,7 @@ func compileTestRules(t *testing.T, phase rules.Phase) *rules.List {
 		target = rules.SetResponse
 	}
 	configured := []rules.Rule{{Action: rules.ActionDelete, Target: target, HeaderRegex: "^x-test-"}}
-	list, err := rules.Compile(phase, rules.Shortcut{}, configured, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	list, err := rules.Compile(phase, configured, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

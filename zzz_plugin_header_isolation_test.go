@@ -14,9 +14,7 @@ const testInnerHeader = "X-Inner"
 func serveIsolated(t *testing.T, next http.HandlerFunc) *http.Request {
 	t.Helper()
 
-	cfg := CreateConfig()
-	cfg.ResponseHeaderToRequestRegex = testAppHeaderRegex
-	plugin, err := New(context.Background(), next, cfg, pluginName)
+	plugin, err := New(context.Background(), next, newLoggingConfig(testAppHeaderRegex), pluginName)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +50,7 @@ func TestPlugin_LoggedRequestHeaders(t *testing.T) {
 				rw.Header().Set(testMetricsHeader, "final")
 				rw.WriteHeader(http.StatusOK)
 			},
-			want: []string{"hint", "final"},
+			want: []string{"final"},
 		},
 		{
 			name: "AbortedResponse",

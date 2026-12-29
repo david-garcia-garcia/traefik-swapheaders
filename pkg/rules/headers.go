@@ -12,6 +12,9 @@ type HeaderSets struct {
 	Original *Headers
 	Request  *Headers
 	Response *Headers
+
+	// Path is the path of the request, for the logs.
+	Path string
 }
 
 // byName returns the header set that a rule names.

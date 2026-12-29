@@ -43,7 +43,7 @@ class MirrorHandler(BaseHTTPRequestHandler):
 class EchoHandler(BaseHTTPRequestHandler):
     """Returns what it received as JSON, and responds as the query asks for:
     h=Name:value adds a response header, hint=Name:value a header of a previous 103 response,
-    status=404 changes the status, and stream=1 sends an event and keeps the response open.
+    status=404 changes the status, abort=1 closes before the end of the body, and stream=1 sends an event and keeps the response open.
     """
     protocol_version = "HTTP/1.1"
 
@@ -64,7 +64,11 @@ class EchoHandler(BaseHTTPRequestHandler):
             received.setdefault(name.lower(), []).append(value)
         content = json.dumps({"headers": received, "body": body, "method": self.command}).encode()
 
-        self.send_response(int(query.get("status", ["200"])[0]))
+        status = int(query.get("status", ["200"])[0])
+        aborts = "abort" in query
+        if aborts:
+            content += b" " * 100000  # enough for Traefik to start sending the response
+        self.send_response(status)
         self.send_query_headers(query.get("h", []))
         if "stream" in query:
             self.send_header("Content-Type", "text/event-stream")
@@ -77,11 +81,16 @@ class EchoHandler(BaseHTTPRequestHandler):
             self.close_connection = True
             return
 
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(content)))
+        # A 204 or 304 response has no body, and bytes after it would break the connection
+        has_body = status not in (204, 304)
+        if has_body:
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(content) + (1 if aborts else 0)))
         self.end_headers()
-        if self.command != "HEAD":
+        if has_body and self.command != "HEAD":
             self.wfile.write(content)
+        if aborts:
+            self.close_connection = True
 
     do_GET = do_HEAD = do_POST = respond
 

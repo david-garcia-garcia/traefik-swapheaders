@@ -12,6 +12,7 @@ BeforeDiscovery {
         @{ Name = "response-too-early"; Message = 'onRequest\[0\]: the response does not exist yet' }
         @{ Name = "read-only-set"; Message = 'onRequest\[0\]: originalRequest is read-only' }
         @{ Name = "late-host"; Message = 'onResponse\[0\]: changing the request Host has no effect' }
+        @{ Name = "unknown-option"; Message = 'unknown options: responseHeaderToRequestRegex' }
     )
 }
 
@@ -40,29 +41,34 @@ BeforeAll {
             [string[]]$ResponseHeaders = @(),
             [string[]]$HintHeaders = @(),
             [int]$Status = 200,
+            [switch]$Abort,
             [string[]]$CurlArguments = @()
         )
 
         $id = [guid]::NewGuid().ToString()
         $query = @("id=$id", "status=$Status")
+        if ($Abort) { $query += "abort=1" }
         $query += $ResponseHeaders | ForEach-Object { "h=" + [uri]::EscapeDataString($_) }
         $query += $HintHeaders | ForEach-Object { "hint=" + [uri]::EscapeDataString($_) }
         $arguments = @("-s", "-i", "--http1.1", "--max-time", "15") + $CurlArguments
         $arguments += $Headers | ForEach-Object { "-H"; $_ }
         $output = (& curl @arguments "$script:BaseUrl/rules/${Route}?$($query -join '&')") -join "`n"
+        $curlExitCode = $LASTEXITCODE
 
         # Header blocks come before the body: any number of 1xx ones, and the final one
         $hints = $null
         do {
             $block, $output = $output -split "\r?\n\r?\n", 2
             $lines = $block -split "\r?\n"
-            $code = [int]($lines[0] -split " ")[1]
+            if ($lines[0] -notmatch "^HTTP/1\.1 (\d{3})") { throw "No response from $Route (curl exit code $curlExitCode)" }
+            $code = [int]$Matches[1]
             if ($code -eq 103) { $hints = ConvertTo-HeaderTable $lines[1..$lines.Count] }
         } while ($code -lt 200 -and $code -ne 101)
 
         $echo = if ($output -like "{*") { $output | ConvertFrom-Json -AsHashtable }
         return @{
             Id = $id
+            CurlExitCode = $curlExitCode
             Status = $code
             Client = ConvertTo-HeaderTable $lines[1..$lines.Count]
             Hints = $hints
@@ -90,15 +96,15 @@ Describe "Header rules" {
         BeforeAll {
             function Send-OnBothSides([string]$Route, [string[]]$Headers) {
                 $result = Send-RulesRequest $Route -Headers $Headers -ResponseHeaders $Headers
-                $result.Status | Should -Be 200
+                $result.Status | Should -BeExactly 200
                 $result.Log = Get-RulesLogEntry $result.Id
                 return $result
             }
 
             function Assert-OnBothSides($Result, [string]$Header, [string[]]$Values) {
-                $Result.Backend[$Header.ToLower()] | Should -Be $Values -Because "the backend gets $Header"
-                $Result.Client[$Header] | Should -Be $Values -Because "the client gets $Header"
-                $Result.Log["request_$Header"] | Should -Be ($Values ? ($Values -join ",") : $null) -Because "$Header is logged"
+                $Result.Backend[$Header.ToLower()] | Should -BeExactly $Values -Because "the backend gets $Header"
+                $Result.Client[$Header] | Should -BeExactly $Values -Because "the client gets $Header"
+                $Result.Log["request_$Header"] | Should -BeExactly ($Values ? ($Values -join ",") : $null) -Because "$Header is logged"
             }
         }
 
@@ -157,8 +163,8 @@ Describe "Header rules" {
 
         It "rules run in the written order" {
             $result = Send-RulesRequest "order" -ResponseHeaders "X-Step: backend"
-            $result.Backend["x-step"] | Should -Be "three"
-            $result.Client["X-Before"] | Should -Be "backend"
+            $result.Backend["x-step"] | Should -BeExactly "three"
+            $result.Client["X-Before"] | Should -BeExactly "backend"
             $result.Client["X-Step"] | Should -BeNullOrEmpty
             $result.Client["X-After"] | Should -BeNullOrEmpty
         }
@@ -179,22 +185,22 @@ Describe "Header rules" {
             @{ Header = "X-Copied-To-Client"; Backend = "1"; Client = "1"; Log = "1" }
             @{ Header = "X-Unlogged"; Backend = "1"; Client = $null; Log = $null }
         ) {
-            $script:Sets.Backend[$Header.ToLower()] | Should -Be $Backend
-            $script:Sets.Client[$Header] | Should -Be $Client
-            $script:SetsLog["request_$Header"] | Should -Be $Log
+            $script:Sets.Backend[$Header.ToLower()] | Should -BeExactly $Backend
+            $script:Sets.Client[$Header] | Should -BeExactly $Client
+            $script:SetsLog["request_$Header"] | Should -BeExactly $Log
         }
 
         # https://github.com/tomMoulard/htransformation/pull/127#discussion_r5066903324
         It "originalRequest keeps the values that onRequest rules deleted or changed" {
             $result = Send-RulesRequest "original" -Headers "X-Request-Id: client-id", "X-Changed: sent", "Host: client.example"
             $result.Backend["x-request-id"] | Should -BeNullOrEmpty
-            $result.Backend["x-changed"] | Should -Be "rule"
-            $result.Backend["x-changed-before"] | Should -Be "sent"
-            $result.Client["X-Request-Id"] | Should -Be "client-id"
+            $result.Backend["x-changed"] | Should -BeExactly "rule"
+            $result.Backend["x-changed-before"] | Should -BeExactly "sent"
+            $result.Client["X-Request-Id"] | Should -BeExactly "client-id"
             $result.Client["X-From-Request"] | Should -BeNullOrEmpty
-            $result.Client["X-Changed"] | Should -Be "sent"
-            $result.Client["X-Host"] | Should -Be "client.example"
-            (Get-RulesLogEntry $result.Id)."request_X-Request-Id" | Should -Be "client-id"
+            $result.Client["X-Changed"] | Should -BeExactly "sent"
+            $result.Client["X-Host"] | Should -BeExactly "client.example"
+            (Get-RulesLogEntry $result.Id)."request_X-Request-Id" | Should -BeExactly "client-id"
         }
     }
 
@@ -203,7 +209,7 @@ Describe "Header rules" {
             $result = Send-RulesRequest "log-app" -Headers "X-App-User: forged" -ResponseHeaders "X-App-User: 42"
             $result.Backend["x-app-user"] | Should -BeNullOrEmpty
             $result.Client["X-App-User"] | Should -BeNullOrEmpty
-            (Get-RulesLogEntry $result.Id)."request_X-App-User" | Should -Be "42"
+            (Get-RulesLogEntry $result.Id)."request_X-App-User" | Should -BeExactly "42"
         }
 
         It "does not log a forged value when the backend sends none" {
@@ -213,19 +219,11 @@ Describe "Header rules" {
 
         It "logs the forged value without the delete rule, and warns about it at startup" {
             $result = Send-RulesRequest "log-forgeable" -Headers "X-App-User: forged"
-            (Get-RulesLogEntry $result.Id)."request_X-App-User" | Should -Be "forged"
+            (Get-RulesLogEntry $result.Id)."request_X-App-User" | Should -BeExactly "forged"
 
             $warnings = docker logs traefik 2>&1 | Select-String "clients may forge the logged value"
             $warnings | Where-Object { $_ -match "rules-log-forgeable" -and $_ -match "onResponse\[0\]" } | Should -Not -BeNullOrEmpty
             $warnings | Where-Object { $_ -match "rules-log-app" } | Should -BeNullOrEmpty
-        }
-
-        It "works together with responseHeaderToRequestRegex, which runs first" {
-            $result = Send-RulesRequest "shortcut" -Headers "X-App-User: forged" -ResponseHeaders "X-App-User: real"
-            $result.Backend["x-app-user"] | Should -BeNullOrEmpty
-            $result.Backend["x-claimed-user"] | Should -Be "forged"
-            $result.Client["X-App-User"] | Should -BeNullOrEmpty
-            (Get-RulesLogEntry $result.Id)."request_X-App-User" | Should -Be "REAL"
         }
     }
 
@@ -239,64 +237,72 @@ Describe "Header rules" {
             @{ Route = "host-regex"; Expected = "client.example" }
         ) {
             $result = Send-RulesRequest $Route -Headers "Host: client.example", "X-Tenant-Host: tenant.example"
-            $result.Status | Should -Be 200
-            $result.Backend["host"] | Should -Be $Expected
+            $result.Status | Should -BeExactly 200
+            $result.Backend["host"] | Should -BeExactly $Expected
             $log = Get-RulesLogEntry $result.Id
-            $log.RequestHost | Should -Be "client.example"
+            $log.RequestHost | Should -BeExactly "client.example"
             $log."request_Host" | Should -BeNullOrEmpty
+            if ($Route -eq "host-regex") {
+                $result.Backend["x-tenant-host"] | Should -BeNullOrEmpty -Because "the regex deletes the other headers"
+            }
         }
 
         It "can be copied to other headers" {
-            (Send-RulesRequest "host-copy" -Headers "Host: client.example").Backend["x-client-host"] | Should -Be "client.example"
-            (Send-RulesRequest "host-set" -Headers "Host: client.example").Client["X-Host"] | Should -Be "new.example"
+            (Send-RulesRequest "host-copy" -Headers "Host: client.example").Backend["x-client-host"] | Should -BeExactly "client.example"
+            (Send-RulesRequest "host-set" -Headers "Host: client.example").Client["X-Host"] | Should -BeExactly "new.example"
         }
     }
 
     Context "Kinds of response" {
         It "hides headers from 103 Early Hints and from the final response" {
-            $result = Send-RulesRequest "early-hints" -HintHeaders "Link: </a.css>; rel=preload", "X-Secret: 1", "X-App-User: hint" -ResponseHeaders "X-Secret: 2", "X-App-User: final"
-            $result.Status | Should -Be 200
-            $result.Hints["Link"] | Should -Be "</a.css>; rel=preload"
+            $result = Send-RulesRequest "early-hints" -HintHeaders "Link: </a.css>; rel=preload", "X-Secret: 1", "X-App-User: hint", "X-Token: secret", "X-Token-Hint: secret" -ResponseHeaders "X-Secret: 2", "X-App-User: final", "X-Token: secret"
+            $result.Status | Should -BeExactly 200
+            $result.Hints["Link"] | Should -BeExactly "</a.css>; rel=preload"
             $result.Hints["X-Secret"] | Should -BeNullOrEmpty
             $result.Hints["X-App-User"] | Should -BeNullOrEmpty
             $result.Hints["X-Added"] | Should -BeNullOrEmpty
             $result.Client["X-Secret"] | Should -BeNullOrEmpty
             $result.Client["X-App-User"] | Should -BeNullOrEmpty
-            $result.Client["X-Added"] | Should -Be "1"
-            (Get-RulesLogEntry $result.Id)."request_X-App-User" | Should -Be "final"
+            $result.Client["X-Added"] | Should -BeExactly "1"
+            $result.Hints["X-Token"] | Should -BeExactly "***"
+            $result.Client["X-Token"] | Should -BeExactly "***"
+            $log = Get-RulesLogEntry $result.Id
+            $log."request_X-App-User" | Should -BeExactly "final"
+            $log."request_X-Token" | Should -BeExactly "***"
+            $log."request_X-Token-Hint" | Should -BeNullOrEmpty -Because "only the final response is logged"
         }
 
         It "applies to status <_>" -ForEach 204, 304, 404, 500 {
             $result = Send-RulesRequest "sets" -Status $_ -ResponseHeaders "X-Moved-To-Log: 1"
-            $result.Status | Should -Be $_
-            $result.Client["X-Client"] | Should -Be "1"
+            $result.Status | Should -BeExactly $_
+            $result.Client["X-Client"] | Should -BeExactly "1"
             $result.Client["X-Moved-To-Log"] | Should -BeNullOrEmpty
-            (Get-RulesLogEntry $result.Id)."request_X-Moved-To-Log" | Should -Be "1"
+            (Get-RulesLogEntry $result.Id)."request_X-Moved-To-Log" | Should -BeExactly "1"
         }
 
         It "applies to the response of Traefik when the backend is down" {
             $result = Send-RulesRequest "down"
-            $result.Status | Should -Be 502
-            $result.Client["X-Client"] | Should -Be "1"
-            (Get-RulesLogEntry $result.Id)."request_X-Late" | Should -Be "1"
+            $result.Status | Should -BeExactly 502
+            $result.Client["X-Client"] | Should -BeExactly "1"
+            (Get-RulesLogEntry $result.Id)."request_X-Late" | Should -BeExactly "1"
         }
 
         It "applies to the response of a later middleware that rejects the request" {
             $result = Send-RulesRequest "denied"
-            $result.Status | Should -Be 403
-            $result.Client["X-Client"] | Should -Be "1"
+            $result.Status | Should -BeExactly 403
+            $result.Client["X-Client"] | Should -BeExactly "1"
         }
 
         It "applies to HEAD requests" {
             $result = Send-RulesRequest "sets" -CurlArguments "--head"
-            $result.Status | Should -Be 200
-            $result.Client["X-Client"] | Should -Be "1"
+            $result.Status | Should -BeExactly 200
+            $result.Client["X-Client"] | Should -BeExactly "1"
         }
 
         It "keeps the body of POST requests" {
             $result = Send-RulesRequest "sets" -CurlArguments "--data", "some=body"
-            $result.BackendBody | Should -Be "some=body"
-            $result.Backend["x-early"] | Should -Be "1"
+            $result.BackendBody | Should -BeExactly "some=body"
+            $result.Backend["x-early"] | Should -BeExactly "1"
         }
 
         It "sends events to the client while the backend is still responding" {
@@ -311,53 +317,61 @@ Describe "Header rules" {
             $output = (& curl -s -i -N --http1.1 --max-time 5 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" "$script:BaseUrl/rules/sets") -join "`n"
             $output | Should -Match "^HTTP/1.1 101"
             $output | Should -Match "upgraded:1"
+            $output | Should -Not -Match "X-Client" -Because "onResponse rules do not apply to 101, as documented"
+        }
+
+        It "logs the changes when the backend aborts the response" {
+            $result = Send-RulesRequest "log-app" -Headers "X-App-User: forged" -ResponseHeaders "X-App-User: 42" -Abort
+            $result.CurlExitCode | Should -Not -Be 0 -Because "the client must notice that the body is not complete"
+            $result.Client["X-App-User"] | Should -BeNullOrEmpty
+            (Get-RulesLogEntry $result.Id)."request_X-App-User" | Should -BeExactly "42"
         }
     }
 
     Context "Other middlewares" {
         It "sees the response headers of later middlewares, but not their request headers" {
             $result = Send-RulesRequest "inner"
-            $result.Backend["x-other-request"] | Should -Be "other"
+            $result.Backend["x-other-request"] | Should -BeExactly "other"
             $result.Client["X-Seen-Request"] | Should -BeNullOrEmpty
             $result.Client["X-Seen-Original"] | Should -BeNullOrEmpty
-            $result.Client["X-Seen-Response"] | Should -Be "other"
-            (Get-RulesLogEntry $result.Id)."request_X-Other-Request" | Should -Be "other,rule"
+            $result.Client["X-Seen-Response"] | Should -BeExactly "other"
+            (Get-RulesLogEntry $result.Id)."request_X-Other-Request" | Should -BeExactly "other,rule"
         }
 
         It "sees the request headers of earlier middlewares, but not their response headers" {
             $result = Send-RulesRequest "outer"
-            $result.Client["X-Seen-Request"] | Should -Be "other"
-            $result.Client["X-Seen-Original"] | Should -Be "other"
+            $result.Client["X-Seen-Request"] | Should -BeExactly "other"
+            $result.Client["X-Seen-Original"] | Should -BeExactly "other"
             $result.Client["X-Seen-Response"] | Should -BeNullOrEmpty
-            $result.Client["X-Other-Response"] | Should -Be "other"
+            $result.Client["X-Other-Response"] | Should -BeExactly "other"
         }
 
         It "can be used twice in a chain" {
             $result = Send-RulesRequest "twice"
-            $result.Backend["x-chain"] | Should -Be "first,second"
-            $result.Client["X-Chain"] | Should -Be "second,first"
+            $result.Backend["x-chain"] | Should -BeExactly "first,second"
+            $result.Client["X-Chain"] | Should -BeExactly "second,first"
         }
 
         It "works <Route>" -ForEach @{ Route = "compress" }, @{ Route = "inner-compress" } {
             $result = Send-RulesRequest $Route -Headers "X-Id: 1", "Accept-Encoding: gzip" -ResponseHeaders "X-App-Id: 2" -CurlArguments "--compressed"
-            $result.Client["Content-Encoding"] | Should -Be "gzip"
-            $result.Backend["x-backend-id"] | Should -Be "1"
-            $result.Client["X-Id"] | Should -Be "1"
+            $result.Client["Content-Encoding"] | Should -BeExactly "gzip"
+            $result.Backend["x-backend-id"] | Should -BeExactly "1"
+            $result.Client["X-Id"] | Should -BeExactly "1"
             $result.Client["X-App-Id"] | Should -BeNullOrEmpty
-            (Get-RulesLogEntry $result.Id)."request_X-App-Id" | Should -Be "2"
+            (Get-RulesLogEntry $result.Id)."request_X-App-Id" | Should -BeExactly "2"
         }
 
         It "sends the changed request to mirrors, without what is only logged" {
             $result = Send-RulesRequest "mirror" -Headers "X-Id: mirrored" -ResponseHeaders "X-App-Id: 2"
-            $result.Status | Should -Be 200
-            (Get-RulesLogEntry $result.Id)."request_X-App-Id" | Should -Be "2"
+            $result.Status | Should -BeExactly 200
+            (Get-RulesLogEntry $result.Id)."request_X-App-Id" | Should -BeExactly "2"
 
             foreach ($attempt in 1..30) {
                 $mirrored = & curl -s "$script:BaseUrl/mirror-last" | ConvertFrom-Json -AsHashtable
                 if ($mirrored["X-Backend-Id"] -eq "mirrored") { break }
                 Start-Sleep -Milliseconds 100
             }
-            $mirrored["X-Backend-Id"] | Should -Be "mirrored"
+            $mirrored["X-Backend-Id"] | Should -BeExactly "mirrored"
             $mirrored.Keys | Should -Not -Contain "X-Id"
             $mirrored.Keys | Should -Not -Contain "X-App-Id"
         }
@@ -366,24 +380,20 @@ Describe "Header rules" {
     Context "Configuration" {
         It "accepts rules from Docker labels" {
             $result = Send-RulesRequest "labels" -Headers "X-One: 12-test", "X-Aa: 1-a", "X-Aaa: 1-a", "X-Other: 34-prod" -ResponseHeaders "X-App-User: 42"
-            $result.Status | Should -Be 200
-            $result.Backend["x-one"] | Should -Be "test-12, added"
-            $result.Backend["x-aa"] | Should -Be "a-1"
-            $result.Backend["x-aaa"] | Should -Be "1-a"
-            $result.Backend["x-other"] | Should -Be "34-prod"
+            $result.Status | Should -BeExactly 200
+            $result.Backend["x-one"] | Should -BeExactly "test-12, added"
+            $result.Backend["x-aa"] | Should -BeExactly "a-1"
+            $result.Backend["x-aaa"] | Should -BeExactly "1-a"
+            $result.Backend["x-other"] | Should -BeExactly "34-prod"
             $result.Client["X-App-User"] | Should -BeNullOrEmpty
-            (Get-RulesLogEntry $result.Id)."request_X-App-User" | Should -Be "42"
+            (Get-RulesLogEntry $result.Id)."request_X-App-User" | Should -BeExactly "42"
         }
 
         It "rejects <Name>" -ForEach $script:InvalidRules {
-            & curl -s -o ([IO.Path]::GetTempFileName()) -w "%{http_code}" "$script:BaseUrl/invalid/$Name" | Should -Be "404"
+            & curl -s -o ([IO.Path]::GetTempFileName()) -w "%{http_code}" "$script:BaseUrl/invalid/$Name" | Should -BeExactly "404"
             $router = & curl -s "$script:TraefikApiUrl/api/http/routers/invalid-$Name@file" | ConvertFrom-Json
-            $router.status | Should -Be "disabled"
+            $router.status | Should -BeExactly "disabled"
             $router.error -join " " | Should -Match $Message
-        }
-
-        It "only warns about unknown options outside the rules" {
-            docker logs traefik 2>&1 | Select-String "unknown option ignored" | Where-Object { $_ -match "rules-shortcut" -and $_ -match "debug" } | Should -Not -BeNullOrEmpty
         }
     }
 
@@ -403,14 +413,14 @@ Describe "Header rules" {
                 if ($lines.Count -ge 300) { break }
                 Start-Sleep -Milliseconds 100
             }
-            $lines.Count | Should -Be 300
+            $lines.Count | Should -BeExactly 300
             $lines | ConvertFrom-Json | Where-Object {
                 $_."request_X-App-Id" -ne "app-" + ($_.RequestPath -replace ".*&n=(\d+)&.*", '$1')
             } | Should -BeNullOrEmpty
         }
 
         It "does not crash Traefik" {
-            docker inspect traefik --format "{{.RestartCount}}" | Should -Be "0"
+            docker inspect traefik --format "{{.RestartCount}}" | Should -BeExactly "0"
             docker logs traefik 2>&1 | Select-String "fatal error|panic" | Should -BeNullOrEmpty
         }
     }

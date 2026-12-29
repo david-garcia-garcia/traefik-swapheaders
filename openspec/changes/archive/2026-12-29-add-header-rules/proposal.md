@@ -11,7 +11,8 @@ The plugin can only move response headers to the request. Other header changes n
 - Add the actions `set`, `delete`, `replace`, `case`, `copy` and `move`.
 - Reject invalid rules at startup, including misspelled fields, which Traefik ignores.
 - Run response rules when the next handler returns without writing a response.
-- Keep `responseHeaderToRequestRegex` and `removeMatchingRequestHeaders`, translated to rules that run first.
+- **BREAKING**: remove `responseHeaderToRequestRegex` and `removeMatchingRequestHeaders`. A `delete` rule and a `move` rule do the same.
+- **BREAKING**: reject unknown options, so that a configuration with the removed ones does not start and leak headers.
 
 Out of scope: conditions by path or status code, `101 Switching Protocols` responses, renaming the module.
 
@@ -28,4 +29,4 @@ None.
 ## Impact
 
 - `plugin.go`, `pkg/interceptor/`, new `pkg/rules/`, `README.md`, `.traefik.yml`, Go tests, and the integration stack and tests.
-- Existing configurations need no change.
+- Existing configurations must be rewritten as rules.

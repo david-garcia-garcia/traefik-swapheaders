@@ -37,39 +37,19 @@ var (
 	}
 )
 
-// Shortcut is a list of rules that comes from another option of the plugin.
-type Shortcut struct {
-	Option string // name of the option, for logs and errors
-	Rules  []Rule
-}
-
-// Compile validates the rules of a phase and prepares them to be applied, those of the shortcut first.
-func Compile(phase Phase, shortcut Shortcut, configured []Rule, logger *slog.Logger) (*List, error) {
+// Compile validates the rules of a phase and prepares them to be applied.
+func Compile(phase Phase, configured []Rule, logger *slog.Logger) (*List, error) {
 	list := &List{logger: logger}
-	for _, rule := range shortcut.Rules {
-		if err := list.compileAndAdd(phase, shortcut.Option, rule); err != nil {
-			return nil, err
-		}
-	}
-	list.shortcutRules = len(list.rules)
-
 	for index, rule := range configured {
-		if err := list.compileAndAdd(phase, fmt.Sprintf("%s[%d]", phase, index), rule); err != nil {
-			return nil, err
+		label := fmt.Sprintf("%s[%d]", phase, index)
+		compiled, err := compileRule(phase, rule)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", label, err)
 		}
+		compiled.label = label
+		list.rules = append(list.rules, compiled)
 	}
 	return list, nil
-}
-
-// compileAndAdd adds one rule to the list. The label says where the rule is configured.
-func (l *List) compileAndAdd(phase Phase, label string, rule Rule) error {
-	compiled, err := compileRule(phase, rule)
-	if err != nil {
-		return fmt.Errorf("%s: %w", label, err)
-	}
-	compiled.label = label
-	l.rules = append(l.rules, compiled)
-	return nil
 }
 
 // compileRule validates one rule.
@@ -78,6 +58,7 @@ func compileRule(phase Phase, rule Rule) (compiledRule, error) {
 		return compiledRule{}, err
 	}
 
+	// A target is both the set that is read and the one that is written
 	compiled := compiledRule{
 		action:      rule.Action,
 		source:      rule.From,
@@ -91,6 +72,7 @@ func compileRule(phase Phase, rule Rule) (compiledRule, error) {
 		compiled.source, compiled.destination = rule.Target, rule.Target
 	}
 
+	// Names and regular expressions
 	var err error
 	if compiled.matcher, err = newMatcher(rule); err != nil {
 		return compiledRule{}, err
@@ -102,6 +84,7 @@ func compileRule(phase Phase, rule Rule) (compiledRule, error) {
 		return compiledRule{}, fmt.Errorf("invalid pattern %q: %w", rule.Pattern, err)
 	}
 
+	// Combinations that are valid field by field, but cannot work
 	if err := checkValues(rule); err != nil {
 		return compiledRule{}, err
 	}
@@ -119,12 +102,7 @@ func checkFields(rule Rule) error {
 	}
 
 	if len(rule.Unknown) > 0 {
-		names := make([]string, 0, len(rule.Unknown))
-		for name := range rule.Unknown {
-			names = append(names, name)
-		}
-		sort.Strings(names)
-		return fmt.Errorf("unknown fields: %s", strings.Join(names, ", "))
+		return fmt.Errorf("unknown fields: %s", UnknownNames(rule.Unknown))
 	}
 
 	configured := rule.configuredFields()
@@ -163,6 +141,7 @@ func checkValues(rule Rule) error {
 
 // checkHeaderSets checks that the header sets exist and can be used in the phase.
 func checkHeaderSets(phase Phase, rule compiledRule) error {
+	// Both sets must exist in this phase
 	for _, name := range []string{rule.source, rule.destination} {
 		switch name {
 		case SetRequest, SetOriginalRequest:
@@ -175,11 +154,13 @@ func checkHeaderSets(phase Phase, rule compiledRule) error {
 		}
 	}
 
+	// The original request cannot be written
 	writesSource := rule.action == ActionMove
 	if rule.destination == SetOriginalRequest || writesSource && rule.source == SetOriginalRequest {
 		return fmt.Errorf("%s is read-only", SetOriginalRequest)
 	}
 
+	// A header cannot be copied or moved onto itself
 	isTransfer := rule.action == ActionCopy || rule.action == ActionMove
 	if isTransfer && rule.source == rule.destination && (rule.toHeader == "" || rule.toHeader == rule.matcher.name) {
 		return errors.New("needs a different toHeader when from and to are the same")
@@ -199,7 +180,20 @@ func checkHost(phase Phase, rule compiledRule) error {
 	if (writesHost || removesHost) && phase == OnResponse {
 		return errors.New("changing the request Host has no effect in onResponse")
 	}
+	if writesHost && rule.append && rule.separator == "" {
+		return errors.New("a request has only one Host: append needs separator")
+	}
 	return nil
+}
+
+// UnknownNames lists the names of the settings that do not exist, for error messages.
+func UnknownNames(unknown map[string]interface{}) string {
+	names := make([]string, 0, len(unknown))
+	for name := range unknown {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return strings.Join(names, ", ")
 }
 
 // contains reports whether names includes name.

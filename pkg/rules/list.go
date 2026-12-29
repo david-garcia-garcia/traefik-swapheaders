@@ -3,15 +3,15 @@ package rules
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"regexp"
 	"strings"
 )
 
 // List holds the validated rules of one phase.
 type List struct {
-	rules         []compiledRule
-	shortcutRules int // how many of the first rules come from a shortcut
-	logger        *slog.Logger
+	rules  []compiledRule
+	logger *slog.Logger
 }
 
 // compiledRule is a validated rule. Rules with a target use it as source and destination.
@@ -27,6 +27,11 @@ type compiledRule struct {
 	replacement string
 	append      bool
 	separator   string
+}
+
+// takesOutOf reports whether the rule removes the headers it selects from the header set.
+func (r compiledRule) takesOutOf(headerSet string) bool {
+	return r.source == headerSet && (r.action == ActionDelete || r.action == ActionMove)
 }
 
 // Empty reports whether there are no rules.
@@ -51,22 +56,33 @@ func (l *List) Apply(sets HeaderSets) {
 	}
 }
 
-// ApplyInformational runs the rules that take headers out of the response, which are the
-// only ones for responses such as 103 Early Hints. The final response comes later.
-func (l *List) ApplyInformational(sets HeaderSets) {
-	for _, rule := range l.rules {
-		takesOut := rule.action == ActionDelete || rule.action == ActionMove
-		if takesOut && rule.source == SetResponse {
-			l.applyRule(rule, sets)
+// ApplyInformational runs every rule on the headers of a response that comes before the final
+// one, such as 103 Early Hints. It adds no headers to it and changes nothing else: the request
+// is a copy, so only the final response is logged. It returns the previous response headers.
+func (l *List) ApplyInformational(sets HeaderSets, response http.Header) http.Header {
+	before := response.Clone()
+	after := response.Clone()
+	if sets.Request != nil {
+		sets.Request = NewHeaders(sets.Request.values.Clone())
+	}
+	sets.Response = NewHeaders(after)
+	l.Apply(sets)
+
+	for name := range before {
+		if values, ok := after[name]; ok {
+			response[name] = values
+		} else {
+			delete(response, name)
 		}
 	}
+	return before
 }
 
 // applyRule runs one rule. The values are not logged because they can be sensitive.
 func (l *List) applyRule(rule compiledRule, sets HeaderSets) {
 	names := rule.apply(sets.byName(rule.source), sets.byName(rule.destination))
 	if len(names) > 0 && l.logger.Enabled(context.Background(), slog.LevelDebug) {
-		l.logger.Debug("applied rule", "rule", rule.label, "action", rule.action, "headers", names)
+		l.logger.Debug("applied rule", "rule", rule.label, "action", rule.action, "headers", names, "path", sets.Path)
 	}
 }
 
@@ -147,10 +163,9 @@ func (r compiledRule) write(destination *Headers, name string, values []string) 
 // ForgeableRules returns the labels of the onResponse rules that write a response header to
 // the request when no onRequest rule surely removes the value sent by the client.
 // That value would be logged when the response does not have the header.
-// Shortcuts are left out because their own option already decides it.
 func ForgeableRules(onRequest, onResponse *List) []string {
 	var labels []string
-	for _, rule := range onResponse.rules[onResponse.shortcutRules:] {
+	for _, rule := range onResponse.rules {
 		if rule.source == SetResponse && rule.destination == SetRequest && !onRequest.removes(rule) {
 			labels = append(labels, rule.label)
 		}
@@ -166,8 +181,7 @@ func (l *List) removes(writer compiledRule) bool {
 	}
 
 	for _, rule := range l.rules {
-		takesOut := rule.action == ActionDelete || rule.action == ActionMove
-		if !takesOut || rule.source != SetRequest {
+		if !rule.takesOutOf(SetRequest) {
 			continue
 		}
 		if written != "" && rule.matcher.selects(written) {
