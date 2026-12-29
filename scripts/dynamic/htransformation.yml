@@ -1,0 +1,77 @@
+# Rules used by integration-htransformation.Tests.ps1: the cases that failed in htransformation.
+http:
+  routers:
+    past-no-match: {rule: "Path(`/past/no-match`)", entryPoints: [web], middlewares: [past-no-match], service: echo@file}
+    past-missing: {rule: "Path(`/past/missing`)", entryPoints: [web], middlewares: [past-missing], service: echo@file}
+    past-replace-all: {rule: "Path(`/past/replace-all`)", entryPoints: [web], middlewares: [past-replace-all], service: echo@file}
+    past-spaces: {rule: "Path(`/past/spaces`)", entryPoints: [web], middlewares: [past-spaces], service: echo@file}
+    past-cookies: {rule: "Path(`/past/cookies`)", entryPoints: [web], middlewares: [past-cookies], service: echo@file}
+    past-response: {rule: "Path(`/past/response`)", entryPoints: [web], middlewares: [past-response], service: echo@file}
+    past-prepend: {rule: "Path(`/past/prepend`)", entryPoints: [web], middlewares: [past-prepend], service: echo@file}
+
+  middlewares:
+    past-no-match:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: replace, target: request, header: X-A, pattern: "(z)(y)", replacement: "$2"}
+          onResponse:
+            - {action: replace, target: response, header: X-A, pattern: "(z)(y)", replacement: "$2"}
+    past-missing:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: replace, target: request, header: X-Missing, pattern: "(z)", replacement: "$1"}
+            - {action: case, target: request, header: X-Missing, value: lower}
+            - {action: copy, from: request, to: request, header: X-Missing, toHeader: X-Copied}
+            - {action: move, from: request, to: request, header: X-Missing, toHeader: X-A}
+            - {action: delete, target: request, header: X-Missing}
+          onResponse:
+            - {action: replace, target: response, header: X-Missing, pattern: "(z)", replacement: "$1"}
+            - {action: case, target: response, header: X-Missing, value: lower}
+            - {action: copy, from: response, to: response, header: X-Missing, toHeader: X-Copied}
+            - {action: move, from: response, to: response, header: X-Missing, toHeader: X-A}
+            - {action: delete, target: response, header: X-Missing}
+    past-replace-all:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: replace, target: request, header: X-A, pattern: input, replacement: output}
+          onResponse:
+            - {action: replace, target: response, header: X-A, pattern: input, replacement: output}
+    past-spaces:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: replace, target: request, header: X-A, pattern: a, replacement: " b "}
+          onResponse:
+            - {action: replace, target: response, header: X-A, pattern: a, replacement: " b "}
+    past-cookies:
+      plugin:
+        swapheaders:
+          onResponse:
+            - {action: replace, target: response, header: Set-Cookie, pattern: "; ?Secure"}
+            - {action: replace, target: response, header: Set-Cookie, pattern: 'Domain=abc\.example', replacement: Domain=other.example}
+    past-response:
+      plugin:
+        swapheaders:
+          onResponse:
+            - {action: set, target: response, header: X-Set, value: rule}
+            - {action: delete, target: response, header: X-Deleted}
+            - {action: set, target: response, header: X-Joined, value: rule, append: true, separator: ", "}
+            - {action: move, from: response, to: response, headerRegex: "^X-Old-", toHeader: X-New}
+            - {action: case, target: response, header: X-Case, value: lower}
+            - {action: replace, target: response, header: Location, pattern: "^http://", replacement: "https://"}
+    past-prepend:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: replace, target: request, header: X-List, pattern: "^", replacement: "first,"}
+            - {action: move, from: request, to: request, header: X-A, toHeader: X-Previous}
+            - {action: copy, from: request, to: request, header: X-B, toHeader: X-A}
+            - {action: move, from: request, to: request, header: X-Previous, toHeader: X-A, append: true, separator: ","}
+          onResponse:
+            - {action: replace, target: response, header: X-List, pattern: "^", replacement: "first,"}
+            - {action: move, from: response, to: response, header: X-A, toHeader: X-Previous}
+            - {action: copy, from: response, to: response, header: X-B, toHeader: X-A}
+            - {action: move, from: response, to: response, header: X-Previous, toHeader: X-A, append: true, separator: ","}

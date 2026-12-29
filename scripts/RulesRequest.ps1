@@ -66,3 +66,18 @@ function Get-RulesLogEntry([string]$Id) {
     }
     throw "No access log entry for $Id"
 }
+
+# Sends the same headers in the request and in the response, for routes whose rules exist on both
+# sides: the request ones are seen by the backend and the access log, and the response ones by the client
+function Send-OnBothSides([string]$Path, [string[]]$Headers) {
+    $result = Send-RulesRequest -Path $Path -Headers $Headers -ResponseHeaders $Headers
+    $result.Status | Should -BeExactly 200
+    $result.Log = Get-RulesLogEntry $result.Id
+    return $result
+}
+
+function Assert-OnBothSides($Result, [string]$Header, [string[]]$Values) {
+    $Result.Backend[$Header.ToLower()] | Should -BeExactly $Values -Because "the backend gets $Header"
+    $Result.Client[$Header] | Should -BeExactly $Values -Because "the client gets $Header"
+    $Result.Log["request_$Header"] | Should -BeExactly ($Values ? ($Values -join ",") : $null) -Because "$Header is logged"
+}

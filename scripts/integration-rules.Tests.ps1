@@ -38,25 +38,8 @@ BeforeAll {
 Describe "Header rules" {
 
     Context "Actions" {
-        # The same rules exist on both sides: the request ones are seen by the backend and the
-        # access log, and the response ones by the client
-        BeforeAll {
-            function Send-OnBothSides([string]$Route, [string[]]$Headers) {
-                $result = Send-RulesRequest $Route -Headers $Headers -ResponseHeaders $Headers
-                $result.Status | Should -BeExactly 200
-                $result.Log = Get-RulesLogEntry $result.Id
-                return $result
-            }
-
-            function Assert-OnBothSides($Result, [string]$Header, [string[]]$Values) {
-                $Result.Backend[$Header.ToLower()] | Should -BeExactly $Values -Because "the backend gets $Header"
-                $Result.Client[$Header] | Should -BeExactly $Values -Because "the client gets $Header"
-                $Result.Log["request_$Header"] | Should -BeExactly ($Values ? ($Values -join ",") : $null) -Because "$Header is logged"
-            }
-        }
-
         It "set creates, overwrites, appends and joins" {
-            $result = Send-OnBothSides "set" @("X-Overwritten: sent", "X-Appended: sent", "X-Joined: sent")
+            $result = Send-OnBothSides "/rules/set" @("X-Overwritten: sent", "X-Appended: sent", "X-Joined: sent")
             Assert-OnBothSides $result "X-New" @("created")
             Assert-OnBothSides $result "X-Overwritten" @("rule")
             Assert-OnBothSides $result "X-Appended" @("sent", "rule")
@@ -64,14 +47,14 @@ Describe "Header rules" {
         }
 
         It "set works without previous values" {
-            $result = Send-OnBothSides "set" @()
+            $result = Send-OnBothSides "/rules/set" @()
             Assert-OnBothSides $result "X-Overwritten" @("rule")
             Assert-OnBothSides $result "X-Appended" @("rule")
             Assert-OnBothSides $result "X-Joined" @("rule")
         }
 
         It "delete removes by name and by regex, in any case" {
-            $result = Send-OnBothSides "delete" @("X-Secret: 1", "x-secret: 2", "X-Internal-A: 3", "x-internal-b: 4", "X-Kept: 5", "My-X-Internal-A: 6")
+            $result = Send-OnBothSides "/rules/delete" @("X-Secret: 1", "x-secret: 2", "X-Internal-A: 3", "x-internal-b: 4", "X-Kept: 5", "My-X-Internal-A: 6")
             Assert-OnBothSides $result "X-Secret" $null
             Assert-OnBothSides $result "X-Internal-A" $null
             Assert-OnBothSides $result "X-Internal-B" $null
@@ -80,7 +63,7 @@ Describe "Header rules" {
         }
 
         It "replace changes every match, with groups or with nothing" {
-            $result = Send-OnBothSides "replace" @("X-Pair: X-12-Test;X-34-Prod", "X-Pair: X-5-Dev", "X-List-A: secret=1;b=2", "X-List-B: a=1", "X-Other: secret=3")
+            $result = Send-OnBothSides "/rules/replace" @("X-Pair: X-12-Test;X-34-Prod", "X-Pair: X-5-Dev", "X-List-A: secret=1;b=2", "X-List-B: a=1", "X-Other: secret=3")
             Assert-OnBothSides $result "X-Pair" @("Y-Test-12;Y-Prod-34", "Y-Dev-5")
             Assert-OnBothSides $result "X-List-A" @("b=2")
             Assert-OnBothSides $result "X-List-B" @("a=1")
@@ -88,7 +71,7 @@ Describe "Header rules" {
         }
 
         It "case changes to lower and to upper case" {
-            $result = Send-OnBothSides "case" @("X-Tenant: ACME-Corp", "X-Code-A: es-ES", "X-Code-B: en", "X-Other: Kept")
+            $result = Send-OnBothSides "/rules/case" @("X-Tenant: ACME-Corp", "X-Code-A: es-ES", "X-Code-B: en", "X-Other: Kept")
             Assert-OnBothSides $result "X-Tenant" @("acme-corp")
             Assert-OnBothSides $result "X-Code-A" @("ES-ES")
             Assert-OnBothSides $result "X-Code-B" @("EN")
@@ -96,7 +79,7 @@ Describe "Header rules" {
         }
 
         It "copy and move rename, collect and join" {
-            $result = Send-OnBothSides "transfer" @("X-Old: 1", "X-Old: 2", "X-Renamed: stale", "X-Source: source", "X-Part-B: b", "X-Part-A: a", "X-Joined: sent", "X-Kept: kept")
+            $result = Send-OnBothSides "/rules/transfer" @("X-Old: 1", "X-Old: 2", "X-Renamed: stale", "X-Source: source", "X-Part-B: b", "X-Part-A: a", "X-Joined: sent", "X-Kept: kept")
             Assert-OnBothSides $result "X-Old" $null
             Assert-OnBothSides $result "X-Renamed" @("1", "2")
             Assert-OnBothSides $result "X-Source" @("source")
