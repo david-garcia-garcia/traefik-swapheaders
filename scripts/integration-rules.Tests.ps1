@@ -12,6 +12,16 @@ BeforeDiscovery {
         @{ Name = "response-too-early"; Message = 'onRequest\[0\]: the response does not exist yet' }
         @{ Name = "read-only-set"; Message = 'onRequest\[0\]: originalRequest is read-only' }
         @{ Name = "late-host"; Message = 'onResponse\[0\]: changing the request Host has no effect' }
+        @{ Name = "set-by-regex"; Message = 'onRequest\[0\]: set needs header, not headerRegex' }
+        @{ Name = "invalid-pattern"; Message = 'onRequest\[0\]: invalid pattern' }
+        @{ Name = "unknown-set"; Message = 'onRequest\[0\]: unknown header set "client"' }
+        @{ Name = "same-place"; Message = 'onRequest\[0\]: needs a different toHeader' }
+        @{ Name = "separator-alone"; Message = 'onRequest\[0\]: separator needs append' }
+        @{ Name = "unknown-case"; Message = 'onRequest\[0\]: unknown case "title"' }
+        @{ Name = "line-break"; Message = 'onRequest\[0\]: header values cannot contain line breaks' }
+        @{ Name = "response-host"; Message = 'onResponse\[0\]: a response has no Host' }
+        @{ Name = "two-hosts"; Message = 'onRequest\[0\]: a request has only one Host' }
+        @{ Name = "second-rule"; Message = 'onRequest\[1\]: needs either header or headerRegex' }
         @{ Name = "unknown-option"; Message = 'unknown options: responseHeaderToRequestRegex' }
     )
 }
@@ -22,70 +32,7 @@ BeforeAll {
     $script:BaseUrl = "http://localhost:$httpPort"
     $script:TraefikApiUrl = "http://localhost:$apiPort"
 
-    # Turns header lines into a table of name -> list of values
-    function ConvertTo-HeaderTable([string[]]$Lines) {
-        $table = @{}
-        foreach ($line in $Lines) {
-            $name, $value = $line -split ":\s?", 2
-            $table[$name] = @($table[$name] | Where-Object { $null -ne $_ }) + $value
-        }
-        return $table
-    }
-
-    # Sends a request with curl, which shows 1xx responses and repeated headers as they are.
-    # Returns Status, Client (response headers), Hints (103 headers), Backend and BackendBody.
-    function Send-RulesRequest {
-        param(
-            [string]$Route,
-            [string[]]$Headers = @(),
-            [string[]]$ResponseHeaders = @(),
-            [string[]]$HintHeaders = @(),
-            [int]$Status = 200,
-            [switch]$Abort,
-            [string[]]$CurlArguments = @()
-        )
-
-        $id = [guid]::NewGuid().ToString()
-        $query = @("id=$id", "status=$Status")
-        if ($Abort) { $query += "abort=1" }
-        $query += $ResponseHeaders | ForEach-Object { "h=" + [uri]::EscapeDataString($_) }
-        $query += $HintHeaders | ForEach-Object { "hint=" + [uri]::EscapeDataString($_) }
-        $arguments = @("-s", "-i", "--http1.1", "--max-time", "15") + $CurlArguments
-        $arguments += $Headers | ForEach-Object { "-H"; $_ }
-        $output = (& curl @arguments "$script:BaseUrl/rules/${Route}?$($query -join '&')") -join "`n"
-        $curlExitCode = $LASTEXITCODE
-
-        # Header blocks come before the body: any number of 1xx ones, and the final one
-        $hints = $null
-        do {
-            $block, $output = $output -split "\r?\n\r?\n", 2
-            $lines = $block -split "\r?\n"
-            if ($lines[0] -notmatch "^HTTP/1\.1 (\d{3})") { throw "No response from $Route (curl exit code $curlExitCode)" }
-            $code = [int]$Matches[1]
-            if ($code -eq 103) { $hints = ConvertTo-HeaderTable $lines[1..$lines.Count] }
-        } while ($code -lt 200 -and $code -ne 101)
-
-        $echo = if ($output -like "{*") { $output | ConvertFrom-Json -AsHashtable }
-        return @{
-            Id = $id
-            CurlExitCode = $curlExitCode
-            Status = $code
-            Client = ConvertTo-HeaderTable $lines[1..$lines.Count]
-            Hints = $hints
-            Backend = $echo.headers
-            BackendBody = $echo.body
-        }
-    }
-
-    # Returns the access log entry of a request, found by its identifier
-    function Get-RulesLogEntry([string]$Id) {
-        foreach ($attempt in 1..50) {
-            $line = docker exec traefik grep -F $Id /var/log/traefik/access.log 2>$null | Select-Object -First 1
-            if ($line) { return $line | ConvertFrom-Json -AsHashtable }
-            Start-Sleep -Milliseconds 100
-        }
-        throw "No access log entry for $Id"
-    }
+    . (Join-Path $PSScriptRoot "RulesRequest.ps1")
 }
 
 Describe "Header rules" {

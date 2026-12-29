@@ -11,6 +11,16 @@ http:
     invalid-read-only-set: {rule: "Path(`/invalid/read-only-set`)", entryPoints: [web], middlewares: [invalid-read-only-set], service: echo@file}
     invalid-late-host: {rule: "Path(`/invalid/late-host`)", entryPoints: [web], middlewares: [invalid-late-host], service: echo@file}
     invalid-unknown-option: {rule: "Path(`/invalid/unknown-option`)", entryPoints: [web], middlewares: [invalid-unknown-option], service: echo@file}
+    invalid-set-by-regex: {rule: "Path(`/invalid/set-by-regex`)", entryPoints: [web], middlewares: [invalid-set-by-regex], service: echo@file}
+    invalid-invalid-pattern: {rule: "Path(`/invalid/invalid-pattern`)", entryPoints: [web], middlewares: [invalid-invalid-pattern], service: echo@file}
+    invalid-unknown-set: {rule: "Path(`/invalid/unknown-set`)", entryPoints: [web], middlewares: [invalid-unknown-set], service: echo@file}
+    invalid-same-place: {rule: "Path(`/invalid/same-place`)", entryPoints: [web], middlewares: [invalid-same-place], service: echo@file}
+    invalid-separator-alone: {rule: "Path(`/invalid/separator-alone`)", entryPoints: [web], middlewares: [invalid-separator-alone], service: echo@file}
+    invalid-unknown-case: {rule: "Path(`/invalid/unknown-case`)", entryPoints: [web], middlewares: [invalid-unknown-case], service: echo@file}
+    invalid-line-break: {rule: "Path(`/invalid/line-break`)", entryPoints: [web], middlewares: [invalid-line-break], service: echo@file}
+    invalid-response-host: {rule: "Path(`/invalid/response-host`)", entryPoints: [web], middlewares: [invalid-response-host], service: echo@file}
+    invalid-two-hosts: {rule: "Path(`/invalid/two-hosts`)", entryPoints: [web], middlewares: [invalid-two-hosts], service: echo@file}
+    invalid-second-rule: {rule: "Path(`/invalid/second-rule`)", entryPoints: [web], middlewares: [invalid-second-rule], service: echo@file}
   middlewares:
     invalid-unknown-action: {plugin: {swapheaders: {onRequest: [{action: remove, target: request, header: A}]}}}
     invalid-misspelled-field: {plugin: {swapheaders: {onRequest: [{action: delete, tarjet: request, header: A}]}}}
@@ -21,5 +31,15 @@ http:
     invalid-response-too-early: {plugin: {swapheaders: {onRequest: [{action: set, target: response, header: A, value: b}]}}}
     invalid-read-only-set: {plugin: {swapheaders: {onRequest: [{action: delete, target: originalRequest, header: A}]}}}
     invalid-late-host: {plugin: {swapheaders: {onResponse: [{action: set, target: request, header: Host, value: b}]}}}
+    invalid-set-by-regex: {plugin: {swapheaders: {onRequest: [{action: set, target: request, headerRegex: a, value: b}]}}}
+    invalid-invalid-pattern: {plugin: {swapheaders: {onRequest: [{action: replace, target: request, header: A, pattern: "("}]}}}
+    invalid-unknown-set: {plugin: {swapheaders: {onRequest: [{action: delete, target: client, header: A}]}}}
+    invalid-same-place: {plugin: {swapheaders: {onRequest: [{action: copy, from: request, to: request, header: A}]}}}
+    invalid-separator-alone: {plugin: {swapheaders: {onRequest: [{action: set, target: request, header: A, value: b, separator: ","}]}}}
+    invalid-unknown-case: {plugin: {swapheaders: {onRequest: [{action: case, target: request, header: A, value: title}]}}}
+    invalid-line-break: {plugin: {swapheaders: {onRequest: [{action: set, target: request, header: A, value: "b\nC: d"}]}}}
+    invalid-response-host: {plugin: {swapheaders: {onResponse: [{action: delete, target: response, header: Host}]}}}
+    invalid-two-hosts: {plugin: {swapheaders: {onRequest: [{action: set, target: request, header: Host, value: b, append: true}]}}}
+    invalid-second-rule: {plugin: {swapheaders: {onRequest: [{action: delete, target: request, header: A}, {action: delete, target: request}]}}}
     # An option of the first versions. Ignoring it would send the headers to the client
     invalid-unknown-option: {plugin: {swapheaders: {responseHeaderToRequestRegex: "^x-app-"}}}

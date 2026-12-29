@@ -14,6 +14,9 @@ services:
       - "--providers.docker=true"
       - "--providers.docker.exposedbydefault=false"
       - "--providers.file.directory=/etc/traefik/dynamic"
+      # The examples of docs/, see test-service-response-headers/examples.py
+      - "--providers.http.endpoint=http://response-header-test-service:8083"
+      - "--providers.http.pollinterval=1s"
       - "--entrypoints.web.address=:80"
       - "--experimental.localplugins.swapheaders.modulename=github.com/david-garcia-garcia/traefik-swapheaders"
       - "--experimental.localplugins.swapheaders.settings.useunsafe=true"
@@ -33,6 +36,11 @@ services:
       dockerfile: Dockerfile
     container_name: "response-header-test-service"
     restart: unless-stopped
+    volumes:
+      - ./docs:/docs:ro
+    networks:
+      default:
+        aliases: [auth]
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.router-responseheader-test.rule=PathPrefix(`/test`)"
@@ -75,6 +83,25 @@ services:
       - "traefik.http.middlewares.rules-labels.plugin.swapheaders.onResponse[0].from=response"
       - "traefik.http.middlewares.rules-labels.plugin.swapheaders.onResponse[0].to=request"
       - "traefik.http.middlewares.rules-labels.plugin.swapheaders.onResponse[0].header=X-App-User"
+      # The labels of docs/examples-setup.md
+      - "traefik.http.routers.format-labels.rule=Path(`/examples/format-labels`)"
+      - "traefik.http.routers.format-labels.entrypoints=web"
+      - "traefik.http.routers.format-labels.service=echo@file"
+      - "traefik.http.routers.format-labels.middlewares=format-labels"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[0].action=replace"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[0].target=request"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[0].header=X-Version"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[0].pattern=^v(\\d+)$$"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[0].replacement=$${1}"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[1].action=set"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[1].target=request"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[1].header=X-Version"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[1].value=stable"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[1].append=true"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[1].separator=-"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onResponse[0].action=delete"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onResponse[0].target=response"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onResponse[0].header=Server"
 
 volumes:
   logs-local:

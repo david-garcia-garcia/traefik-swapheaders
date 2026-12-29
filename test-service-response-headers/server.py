@@ -6,6 +6,8 @@ import json
 import threading
 import time
 
+import examples
+
 class HeaderHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
@@ -113,8 +115,32 @@ class EchoHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass  # Suppress default logging
 
+class ExamplesHandler(BaseHTTPRequestHandler):
+    """Gives Traefik the middlewares of the documentation."""
+
+    def do_GET(self):
+        content = examples.configuration("/docs").encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(content)))
+        self.end_headers()
+        self.wfile.write(content)
+
+    def log_message(self, format, *args):
+        pass  # Suppress default logging
+
+class AuthHandler(BaseHTTPRequestHandler):
+    """The authentication service of the examples: every request comes from user 42."""
+
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("X-Auth-User", "42")
+        self.end_headers()
+
+    def log_message(self, format, *args):
+        pass  # Suppress default logging
+
 if __name__ == "__main__":
-    for port, handler in ((8081, MirrorHandler), (8082, EchoHandler)):
+    for port, handler in ((80, AuthHandler), (8083, ExamplesHandler), (8081, MirrorHandler), (8082, EchoHandler)):
         server = ThreadingHTTPServer(("0.0.0.0", port), handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
     server = ThreadingHTTPServer(("0.0.0.0", 8080), HeaderHandler)
