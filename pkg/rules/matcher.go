@@ -20,7 +20,7 @@ func newMatcher(rule Rule) (matcher, error) {
 		return matcher{}, fmt.Errorf("needs either header or headerRegex")
 	}
 	if rule.Header != "" {
-		name, err := headerName("header", rule.Header)
+		name, err := headerName(fieldHeader, rule.Header)
 		return matcher{name: name}, err
 	}
 

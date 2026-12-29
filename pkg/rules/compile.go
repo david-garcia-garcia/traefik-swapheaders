@@ -22,18 +22,18 @@ const (
 // Fields that each action needs and accepts, besides header and headerRegex.
 var (
 	requiredFields = map[string][]string{
-		ActionSet:     {"target", "value"},
-		ActionDelete:  {"target"},
-		ActionReplace: {"target", "pattern"},
-		ActionCase:    {"target", "value"},
-		ActionCopy:    {"from", "to"},
-		ActionMove:    {"from", "to"},
+		ActionSet:     {fieldTarget, fieldValue},
+		ActionDelete:  {fieldTarget},
+		ActionReplace: {fieldTarget, fieldPattern},
+		ActionCase:    {fieldTarget, fieldValue},
+		ActionCopy:    {fieldFrom, fieldTo},
+		ActionMove:    {fieldFrom, fieldTo},
 	}
 	optionalFields = map[string][]string{
-		ActionSet:     {"append", "separator"},
-		ActionReplace: {"replacement"},
-		ActionCopy:    {"toHeader", "append", "separator"},
-		ActionMove:    {"toHeader", "append", "separator"},
+		ActionSet:     {fieldAppend, fieldSeparator},
+		ActionReplace: {fieldReplacement},
+		ActionCopy:    {fieldToHeader, fieldAppend, fieldSeparator},
+		ActionMove:    {fieldToHeader, fieldAppend, fieldSeparator},
 	}
 )
 
@@ -95,7 +95,7 @@ func compileRule(phase Phase, rule Rule) (compiledRule, error) {
 	if compiled.matcher, err = newMatcher(rule); err != nil {
 		return compiledRule{}, err
 	}
-	if compiled.toHeader, err = headerName("toHeader", rule.ToHeader); err != nil {
+	if compiled.toHeader, err = headerName(fieldToHeader, rule.ToHeader); err != nil {
 		return compiledRule{}, err
 	}
 	if compiled.pattern, err = regexp.Compile(rule.Pattern); err != nil {
@@ -134,7 +134,7 @@ func checkFields(rule Rule) error {
 		}
 	}
 	for _, name := range configured {
-		isMatcher := name == "header" || name == "headerRegex"
+		isMatcher := name == fieldHeader || name == fieldHeaderRegex
 		if !isMatcher && !contains(required, name) && !contains(optionalFields[rule.Action], name) {
 			return fmt.Errorf("%s does not use %s", rule.Action, name)
 		}

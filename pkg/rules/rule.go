@@ -27,6 +27,21 @@ const (
 	caseUpper = "upper"
 )
 
+// Names of the fields that a rule can have, as in the configuration.
+const (
+	fieldTarget      = "target"
+	fieldFrom        = "from"
+	fieldTo          = "to"
+	fieldHeader      = "header"
+	fieldHeaderRegex = "headerRegex"
+	fieldToHeader    = "toHeader"
+	fieldValue       = "value"
+	fieldPattern     = "pattern"
+	fieldReplacement = "replacement"
+	fieldAppend      = "append"
+	fieldSeparator   = "separator"
+)
+
 // Rule is one header rule of the configuration.
 type Rule struct {
 	// Action is what the rule does.
@@ -67,17 +82,17 @@ func (r Rule) configuredFields() []string {
 		name       string
 		configured bool
 	}{
-		{"target", r.Target != ""},
-		{"from", r.From != ""},
-		{"to", r.To != ""},
-		{"header", r.Header != ""},
-		{"headerRegex", r.HeaderRegex != ""},
-		{"toHeader", r.ToHeader != ""},
-		{"value", r.Value != ""},
-		{"pattern", r.Pattern != ""},
-		{"replacement", r.Replacement != ""},
-		{"append", r.Append},
-		{"separator", r.Separator != ""},
+		{fieldTarget, r.Target != ""},
+		{fieldFrom, r.From != ""},
+		{fieldTo, r.To != ""},
+		{fieldHeader, r.Header != ""},
+		{fieldHeaderRegex, r.HeaderRegex != ""},
+		{fieldToHeader, r.ToHeader != ""},
+		{fieldValue, r.Value != ""},
+		{fieldPattern, r.Pattern != ""},
+		{fieldReplacement, r.Replacement != ""},
+		{fieldAppend, r.Append},
+		{fieldSeparator, r.Separator != ""},
 	}
 
 	var names []string
