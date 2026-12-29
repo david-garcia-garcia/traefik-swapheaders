@@ -111,7 +111,7 @@ docker exec traefik tail -n 1 /var/log/traefik/access.log
 > [!WARNING]
 > **Do not run Traefik middlewares as Yaegi plugins in production.**
 >
-> Traefik's plugin system interprets plugins at request time. For production traffic, compile the middleware into the Traefik binary instead: see [traefik-with-plugins](https://github.com/david-garcia-garcia/traefik-with-plugins). The [benchmarks](benchmarks.md) show the cost of the interpreter. Discussion: [Traefik #12213](https://github.com/traefik/traefik/issues/12213).
+> Traefik's plugin system interprets plugins at request time. For production traffic, compile the middleware into the Traefik binary instead: see [traefik-with-plugins](https://github.com/david-garcia-garcia/traefik-with-plugins). The [benchmarks](benchmarks.md) compare both. Discussion: [Traefik #12213](https://github.com/traefik/traefik/issues/12213).
 
 - Clients cannot forge the headers that you log: see [Log a response header and hide it from the client](examples-logging.md#log-a-response-header-and-hide-it-from-the-client).
 - The middleware is in [the right place of the list](how-it-works.md#order-of-the-middlewares).

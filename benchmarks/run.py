@@ -1,13 +1,13 @@
 """Measure what the plugin costs in a real Traefik, and write the results in the documentation.
 
-Two Traefik load the plugin, one with Yaegi v2 and the other with Yaegi v1. Each scenario
+One Traefik has the plugin compiled in it, and two load it, with Yaegi v2 and with Yaegi v1. Each scenario
 is a route to the same service: without middlewares, with the headers middleware of
 Traefik, or with the plugin. Every round measures all of them in a random order, so that
 what else the machine does affects them alike.
 
 Usage, with Docker running and nothing else busy in the machine:
 
-    python benchmarks/run.py            # measure, about 7 minutes, and write the documentation
+    python benchmarks/run.py            # measure, about 10 minutes, and write the documentation
     python benchmarks/run.py --quick    # check that everything works; the numbers are not reliable
     python benchmarks/run.py --report   # write the documentation again from results.json
 
@@ -37,7 +37,12 @@ CONNECTIONS = 50
 NOISE = 10  # µs: the rounds differ by more than this, so the chart does not give smaller numbers
 CLIENT = "ghcr.io/hatoo/oha:1.17.0"  # sends the requests
 CLIENT_CPUS = os.environ.get("CLIENT_CPUS", "4,5")
-ENGINES = ("yaegi-v2", "yaegi-v1")
+# Container: its name in the chart, and what its log says only when it runs the plugin in that way
+ENGINES = {
+    "compiled": ("Compiled in Traefik", "Creating a compiled plugin"),
+    "yaegi-v2": ("Yaegi v2", "Loading plugin with Yaegi v2"),
+    "yaegi-v1": ("Yaegi v1 (default of Traefik)", None),
+}
 SMALL, LARGE = "1 KB", "1 MB"
 FILES = {SMALL: ("small.html", 1 << 10), LARGE: ("large.html", 1 << 20)}
 # Requests per second of the latency measurement: far below what Traefik can serve
@@ -121,14 +126,16 @@ def url(engine: str, scenario: tuple) -> str:
 
 def start() -> None:
     write_dynamic_configuration()
-    # The log of Traefik says which version of Yaegi it uses, only with the DEBUG level, which would slow it down
-    compose("up", "-d", env={"LOG_LEVEL": "DEBUG"})
+    # The log of Traefik says how it runs the plugin, only with the DEBUG level, which would slow it down
+    compose("up", "-d", "--build", env={"LOG_LEVEL": "DEBUG"})
     for name, size in FILES.values():
         compose("exec", "-T", "service", "sh", "-c", f"head -c {size} /dev/zero | tr '\\0' x > /usr/share/nginx/html/{name}")
     wait()
     for engine in ENGINES:
-        if ("Loading plugin with Yaegi v2" in compose("logs", engine)) != (engine == "yaegi-v2"):
-            sys.exit(f"{engine} does not run the plugin with that version of Yaegi")
+        log = compose("logs", engine)
+        for other, (_, message) in ENGINES.items():
+            if message and (message in log) != (other == engine):
+                sys.exit(f"{engine} does not run the plugin as it should")
     compose("up", "-d")
     wait()
     for engine in ENGINES:
@@ -254,10 +261,10 @@ def table(results: dict, body: str, engine: str) -> list[str]:
 
 
 def chart(results: dict) -> str:
-    """Bars with the processor time that each configuration adds to a request, in both versions of Yaegi."""
+    """Bars with the processor time that each configuration adds to a request, in each way to run the plugin."""
     rows = [s for s in SCENARIOS if s[2] == SMALL and s[3]]
     data = {(e, s[0]): max(0, median(added(results, e, s, "cpu_us"))) for e in ENGINES for s in rows}
-    left, right, top, row = 400, 70, 84, 58
+    left, right, top, row = 400, 70, 84, 78
     width, height = 960, top + row * len(rows) + 40
     highest = max(data.values())
     step = next(s for s in (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000) if highest / s <= 6)
@@ -266,13 +273,14 @@ def chart(results: dict) -> str:
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-labelledby="bt bd">',
         '<title id="bt">Processor time that each configuration adds to a request</title>',
         '<desc id="bd">Horizontal bars, in microseconds. The tables of the page have the same numbers.</desc>',
-        "<style>text{font:14px system-ui,sans-serif;fill:#191919}.m{fill:#666}.g{stroke:#e2e2e2}.b{fill:#fff}.v2{fill:#257de0}.v1{fill:#f47230}"
-        "@media(prefers-color-scheme:dark){text{fill:#efefef}.m{fill:#9c9c9c}.g{stroke:#383838}.b{fill:#191919}.v2{fill:#338ced}.v1{fill:#e76624}}</style>",
+        "<style>text{font:14px system-ui,sans-serif;fill:#191919}.m{fill:#666}.g{stroke:#e2e2e2}.b{fill:#fff}.v2{fill:#257de0}.v1{fill:#f47230}.co{fill:#00b894}"
+        "@media(prefers-color-scheme:dark){text{fill:#efefef}.m{fill:#9c9c9c}.g{stroke:#383838}.b{fill:#191919}.v2{fill:#338ced}.v1{fill:#e76624}.co{fill:#00a888}}</style>",
         f'<rect class="b" width="{width}" height="{height}" rx="8"/>',
         '<text x="24" y="32" style="font-size:16px;font-weight:600">Processor time added to each request, in µs (less is better)</text>',
-        '<rect class="v2" x="24" y="49" width="12" height="12" rx="3"/><text x="42" y="60">Yaegi v2</text>',
-        '<rect class="v1" x="124" y="49" width="12" height="12" rx="3"/><text x="142" y="60">Yaegi v1 (default of Traefik)</text>',
     ]
+    series = {"compiled": ("co", 24), "yaegi-v2": ("v2", 200), "yaegi-v1": ("v1", 300)}
+    for engine, (css, x) in series.items():
+        out.append(f'<rect class="{css}" x="{x}" y="49" width="12" height="12" rx="3"/><text x="{x + 18}" y="60">{ENGINES[engine][0]}</text>')
     bottom = top + row * len(rows)
     for tick in range(0, int(highest) + 1, step):
         x = left + tick * scale
@@ -282,14 +290,14 @@ def chart(results: dict) -> str:
         y = top + n * row + 10
         label = escape(scenario[1].replace("`", "").replace("Add an attribute to two cookies with a regular expression", "Change two cookies with a regular expression"))
         label = label.replace("headers middleware of Traefik, one response header", "headers middleware of Traefik, one header")
-        out.append(f'<text x="{left - 14}" y="{y + 24}" text-anchor="end">{label}</text>')
-        for engine, css, offset in (("yaegi-v2", "v2", 0), ("yaegi-v1", "v1", 20)):
+        out.append(f'<text x="{left - 14}" y="{y + 34}" text-anchor="end">{label}</text>')
+        for offset, (engine, (css, _)) in enumerate(series.items()):
             value = data[engine, scenario[0]]
             w = max(value * scale, 1)
             r = min(4, w)
-            y1 = y + offset
+            y1 = y + offset * 20
             out.append(f'<path class="{css}" d="M{left} {y1}h{w - r:.1f}q{r} 0 {r} {r}v{18 - 2 * r}q0 {r} -{r} {r}h-{w - r:.1f}z">'
-                       f"<title>{label}, {engine.replace('yaegi-', 'Yaegi ')}: {number(value)} µs</title></path>"
+                       f"<title>{label}, {ENGINES[engine][0]}: {number(value)} µs</title></path>"
                        f'<text x="{left + w + 8:.1f}" y="{y1 + 14}" style="font-size:13px">{number(value) if value >= NOISE else f"under {NOISE}"}</text>')
     return "\n".join([*out, "</svg>", ""])
 

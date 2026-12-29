@@ -54,7 +54,6 @@ Everything else is on the **[documentation site](https://david-garcia-garcia.git
 - [Examples](https://david-garcia-garcia.github.io/traefik-swapheaders/examples/) of everything the plugin can do, all of them tested
 - [How it works](https://david-garcia-garcia.github.io/traefik-swapheaders/how-it-works/): when rules run, what they can see, and the known limitations
 - [Configuration reference](https://david-garcia-garcia.github.io/traefik-swapheaders/configuration/): options, fields and errors
-- [Coming from htransformation](https://david-garcia-garcia.github.io/traefik-swapheaders/htransformation/)
 - [Benchmarks](https://david-garcia-garcia.github.io/traefik-swapheaders/benchmarks/): what the plugin costs in Traefik
 - [Traefik plugin catalog](https://david-garcia-garcia.github.io/traefik-plugin-catalog/): find other plugins, ranked by how well they are maintained
 

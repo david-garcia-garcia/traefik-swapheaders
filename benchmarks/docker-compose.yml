@@ -11,6 +11,18 @@ x-traefik: &traefik
     - ./middlewares.yml:/etc/traefik/dynamic.yml:ro
 
 services:
+  # The plugin is part of the binary
+  compiled:
+    <<: *traefik
+    image: swapheaders-benchmark-compiled
+    build:
+      context: ..
+      dockerfile: benchmarks/compiled/Dockerfile
+    command:
+      - --log.level=${LOG_LEVEL:-ERROR}
+      - --entrypoints.web.address=:80
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+
   yaegi-v2:
     <<: *traefik
     command:

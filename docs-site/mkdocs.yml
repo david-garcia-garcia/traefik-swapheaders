@@ -88,6 +88,5 @@ nav:
       - examples-setup.md
   - Reference:
       - configuration.md
-      - htransformation.md
       - benchmarks.md
   - Plugin catalog: https://david-garcia-garcia.github.io/traefik-plugin-catalog/
