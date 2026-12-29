@@ -112,6 +112,24 @@ On a 1xx response other than 101, the middleware SHALL apply the `onResponse` ru
 - **WHEN** a rule redacts a response header, the next one copies it to the request, and the `103` has that header
 - **THEN** neither the client nor the access log gets the original value
 
+### Requirement: Names do not depend on the case
+
+A rule or a condition SHALL select a header whatever the case of its name in the header map, which other middlewares can write in a form that is not canonical. A header that no rule changes SHALL keep its name as it is.
+
+#### Scenario: Header of another middleware
+
+- **WHEN** `basicAuth` writes `X-WebAuth-User` and an `onRequest` rule deletes that header
+- **THEN** the backend does not receive it
+
+### Requirement: Trailers gain no headers
+
+The middleware SHALL apply the `onResponse` rules to the trailers of a response, with the headers that the response had before the rules, without adding any trailer and without changing the logged request.
+
+#### Scenario: Hidden header sent after the body
+
+- **WHEN** a rule deletes or moves a response header and the backend sends it as a trailer, announced or not
+- **THEN** the client does not receive it
+
 ### Requirement: Response headers can be logged without reaching the client
 
 The middleware SHALL allow moving response headers to the logged request, and SHALL log a warning at startup when a rule writes a response header to the request and no `onRequest` rule is known to remove the value sent by the client.

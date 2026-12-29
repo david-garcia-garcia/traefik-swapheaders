@@ -115,7 +115,7 @@ func (c compiledCondition) holds(sets HeaderSets) bool {
 func (c compiledCondition) matches(sets HeaderSets) bool {
 	values := []string{strconv.Itoa(sets.Status)}
 	if c.from != fromStatus {
-		values = sets.byName(c.from).values[c.header]
+		values = sets.byName(c.from).get(c.header)
 	}
 
 	for _, value := range values {

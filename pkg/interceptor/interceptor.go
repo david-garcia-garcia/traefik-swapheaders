@@ -21,6 +21,8 @@ type Interceptor struct {
 
 	nextHeader     http.Header // copy of the request headers used by the next handler
 	sets           rules.HeaderSets
+	requestBefore  http.Header // copies of the headers before the response rules, for the trailers
+	responseBefore http.Header
 	headersWritten bool
 	hijacked       bool
 }
@@ -56,13 +58,21 @@ func (r *Interceptor) ServeNext(next http.Handler) {
 
 	// The next handler can change its headers at any time, so the response rules use a copy
 	if r.onResponse.Uses(rules.SetRequest) {
-		r.sets.Request = rules.NewRecordedHeaders(headersWithHost(r.nextHeader, nextReq.Host))
+		r.requestBefore = headersWithHost(r.nextHeader, nextReq.Host)
+		r.sets.Request = rules.NewRecordedHeaders(r.requestBefore.Clone())
 	}
 	next.ServeHTTP(r, nextReq)
 
+	if r.hijacked {
+		return
+	}
 	// The server sends the headers itself when the handler writes nothing
-	if !r.headersWritten && !r.hijacked {
+	if !r.headersWritten {
 		r.applyResponseRules(http.StatusOK)
+	}
+	// The server sends the trailers after this, and reads them from the same map as the headers
+	if rules.HasTrailers(r.Header()) {
+		r.applyTrailerRules()
 	}
 }
 
@@ -71,7 +81,18 @@ func (r *Interceptor) applyResponseRules(code int) {
 	r.headersWritten = true
 	r.sets.Status = code
 	r.sets.Response = rules.NewHeaders(r.Header())
+	r.responseBefore = r.Header().Clone()
 	r.onResponse.Apply(r.sets)
+}
+
+// applyTrailerRules applies the rules to the headers that the service sent after the body.
+func (r *Interceptor) applyTrailerRules() {
+	before := r.sets
+	before.Response = rules.NewHeaders(r.responseBefore)
+	if r.requestBefore != nil {
+		before.Request = rules.NewHeaders(r.requestBefore)
+	}
+	r.onResponse.ApplyTrailers(before, r.Header())
 }
 
 // writeInformational sends a response that comes before the final one, such as 103 Early Hints.

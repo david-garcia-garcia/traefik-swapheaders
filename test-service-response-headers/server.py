@@ -45,6 +45,7 @@ class MirrorHandler(BaseHTTPRequestHandler):
 class EchoHandler(BaseHTTPRequestHandler):
     """Returns what it received as JSON, and responds as the query asks for:
     h=Name:value adds a response header, hint=Name:value a header of a previous 103 response,
+    trailer=Name:value a header after the body, which unannounced=1 does not announce,
     status=404 changes the status, abort=1 closes before the end of the body, and stream=1 sends an event and keeps the response open.
     """
     protocol_version = "HTTP/1.1"
@@ -81,6 +82,16 @@ class EchoHandler(BaseHTTPRequestHandler):
             time.sleep(5)
             self.wfile.write(b"data: last\n\n")
             self.close_connection = True
+            return
+
+        if "trailer" in query:
+            if "unannounced" not in query:
+                self.send_header("Trailer", ", ".join(trailer.split(":", 1)[0] for trailer in query["trailer"]))
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            self.wfile.write(b"%x\r\n%s\r\n0\r\n" % (len(content), content))
+            self.send_query_headers(query["trailer"])
+            self.end_headers()
             return
 
         # A 204 or 304 response has no body, and bytes after it would break the connection
