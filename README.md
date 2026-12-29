@@ -55,6 +55,8 @@ Everything else is on the **[documentation site](https://david-garcia-garcia.git
 - [How it works](https://david-garcia-garcia.github.io/traefik-swapheaders/how-it-works/): when rules run, what they can see, and the known limitations
 - [Configuration reference](https://david-garcia-garcia.github.io/traefik-swapheaders/configuration/): options, fields and errors
 - [Coming from htransformation](https://david-garcia-garcia.github.io/traefik-swapheaders/htransformation/)
+- [Benchmarks](https://david-garcia-garcia.github.io/traefik-swapheaders/benchmarks/): what the plugin costs in Traefik
+- [Traefik plugin catalog](https://david-garcia-garcia.github.io/traefik-plugin-catalog/): find other plugins, ranked by how well they are maintained
 
 ## Testing
 
@@ -78,7 +80,7 @@ docker compose up -d
 .\Test-Integration.ps1 -SkipWait
 ```
 
-If ports 8000 and 8080 are in use, set `TEST_HTTP_PORT` and `TEST_API_PORT` to other ones before starting the services.
+If ports 8000 and 8080 are in use, set `TEST_HTTP_PORT` and `TEST_API_PORT` to other ones before starting the services. Set `YAEGI_VERSION` to `v2` to test with that version of Yaegi.
 
 ## Development
 

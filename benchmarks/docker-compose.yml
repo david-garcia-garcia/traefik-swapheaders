@@ -1,0 +1,38 @@
+# Started by run.py. Traefik loads the plugin in the same way as in a normal installation.
+name: swapheaders-benchmark
+
+x-traefik: &traefik
+  image: traefik:v3.8.3
+  cpuset: ${TRAEFIK_CPUS:-0,1}
+  depends_on: [service]
+  volumes:
+    - ../:/plugins-local/src/github.com/david-garcia-garcia/traefik-swapheaders:ro
+    - ./passthrough:/plugins-local/src/example.com/passthrough:ro
+    - ./middlewares.yml:/etc/traefik/dynamic.yml:ro
+
+services:
+  yaegi-v2:
+    <<: *traefik
+    command:
+      - --log.level=${LOG_LEVEL:-ERROR}
+      - --entrypoints.web.address=:80
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      - --experimental.localplugins.swapheaders.modulename=github.com/david-garcia-garcia/traefik-swapheaders
+      - --experimental.localplugins.passthrough.modulename=example.com/passthrough
+      - --experimental.defaultruntimeversion=v2
+
+  yaegi-v1:
+    <<: *traefik
+    command:
+      - --log.level=${LOG_LEVEL:-ERROR}
+      - --entrypoints.web.address=:80
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      - --experimental.localplugins.swapheaders.modulename=github.com/david-garcia-garcia/traefik-swapheaders
+      - --experimental.localplugins.passthrough.modulename=example.com/passthrough
+      - --experimental.defaultruntimeversion=v1
+
+  service:
+    image: nginx:1.30.9-alpine
+    cpuset: ${SERVICE_CPUS:-2,3}
+    volumes:
+      - ./service.conf:/etc/nginx/nginx.conf:ro

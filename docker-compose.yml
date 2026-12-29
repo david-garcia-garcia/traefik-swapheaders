@@ -20,6 +20,8 @@ services:
       - "--entrypoints.web.address=:80"
       - "--experimental.localplugins.swapheaders.modulename=github.com/david-garcia-garcia/traefik-swapheaders"
       - "--experimental.localplugins.swapheaders.settings.useunsafe=true"
+      # The Yaegi version that runs the plugin: v1 is the default of Traefik
+      - "--experimental.defaultruntimeversion=${YAEGI_VERSION:-v1}"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - logs-local:/var/log/traefik

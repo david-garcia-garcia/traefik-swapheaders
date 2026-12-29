@@ -102,6 +102,17 @@ jobs:
       run: |
         Import-Module Pester -Force
         Invoke-Pester -Path ./scripts -Output Detailed -CI
+    - name: Run integration tests with Yaegi v2
+      shell: pwsh
+      env:
+        YAEGI_VERSION: v2
+      run: |
+        docker compose up -d
+        curl --silent --fail --output /dev/null --retry 60 --retry-delay 1 --retry-all-errors http://localhost:8000/test
+        if ($LASTEXITCODE) { throw "Traefik does not answer" }
+        if (-not (docker compose logs traefik | Select-String "Loading plugin with Yaegi v2" -Quiet)) { throw "Traefik does not use Yaegi v2" }
+        Import-Module Pester -Force
+        Invoke-Pester -Path ./scripts -Output Detailed -CI
     - name: Show logs on failure
       if: failure()
       run: |

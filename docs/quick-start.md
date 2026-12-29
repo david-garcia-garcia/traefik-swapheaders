@@ -12,7 +12,7 @@ Install the plugin, add one middleware, and check what the service and the clien
 
 ## Install
 
-The plugin is tested with **Traefik v3.8.3**. Versions before v2.11.1 cannot load it, because they do not have the Go `log/slog` package.
+The plugin is tested with **Traefik v3.8.3**, with Yaegi v1 (the default) and Yaegi v2. Versions before v2.11.1 cannot load it, because they do not have the Go `log/slog` package.
 
 > [!IMPORTANT]
 > The rules of this site need a version later than `v1.0.0-beta.1`. That one has other options, and does not know the rules.
@@ -111,7 +111,7 @@ docker exec traefik tail -n 1 /var/log/traefik/access.log
 > [!WARNING]
 > **Do not run Traefik middlewares as Yaegi plugins in production.**
 >
-> Traefik's plugin system interprets plugins at request time. For production traffic, compile the middleware into the Traefik binary instead: see [traefik-with-plugins](https://github.com/david-garcia-garcia/traefik-with-plugins). Discussion: [Traefik #12213](https://github.com/traefik/traefik/issues/12213).
+> Traefik's plugin system interprets plugins at request time. For production traffic, compile the middleware into the Traefik binary instead: see [traefik-with-plugins](https://github.com/david-garcia-garcia/traefik-with-plugins). The [benchmarks](benchmarks.md) show the cost of the interpreter. Discussion: [Traefik #12213](https://github.com/traefik/traefik/issues/12213).
 
 - Clients cannot forge the headers that you log: see [Log a response header and hide it from the client](examples-logging.md#log-a-response-header-and-hide-it-from-the-client).
 - The middleware is in [the right place of the list](how-it-works.md#order-of-the-middlewares).

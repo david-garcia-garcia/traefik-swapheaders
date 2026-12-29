@@ -101,4 +101,12 @@ hide:
 
     Every option, field and error.
 
+-   :lucide-gauge:{ .lg } **[Benchmarks](benchmarks.md)**
+
+    What the plugin costs in Traefik.
+
+-   :lucide-library:{ .lg } **[Traefik plugin catalog](https://david-garcia-garcia.github.io/traefik-plugin-catalog/)**
+
+    Find other plugins, ranked by how well they are maintained.
+
 </div>

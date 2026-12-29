@@ -1,0 +1,5 @@
+displayName: Passthrough
+type: middleware
+import: example.com/passthrough
+summary: Does nothing. It shows what any plugin costs.
+testData: {}

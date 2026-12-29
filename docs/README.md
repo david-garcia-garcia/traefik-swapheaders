@@ -28,6 +28,11 @@ Pick the page for what you want to do.
 | --- | --- |
 | [Configuration reference](configuration.md) | Every option, every field of a rule, and the errors |
 | [Coming from htransformation](htransformation.md) | The rule that replaces each one of that plugin |
+| [Benchmarks](benchmarks.md) | What the plugin costs in Traefik, with Yaegi v2 and v1 |
+
+## Other plugins
+
+The [Traefik plugin catalog](https://david-garcia-garcia.github.io/traefik-plugin-catalog/) lists the plugins that exist, ranked by how well they are maintained.
 
 ## Work on this site
 
