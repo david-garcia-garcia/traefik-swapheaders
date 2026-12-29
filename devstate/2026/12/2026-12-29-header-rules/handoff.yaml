@@ -11,6 +11,6 @@ src: 77296d0d16075816
 localTests: none
 requirement: requirement.md
 comments: none
-explore: none
-change: none
+explore: explore.md
+change: add-header-rules
 pr: { id: 9, url: https://github.com/david-garcia-garcia/traefik-swapheaders/pull/9 }
