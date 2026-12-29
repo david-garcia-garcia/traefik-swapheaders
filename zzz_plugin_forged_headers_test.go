@@ -70,28 +70,3 @@ func TestPlugin_ForgedRequestHeaders(t *testing.T) {
 		})
 	}
 }
-
-func TestPlugin_ForgedRequestHeaders_DebugHeaderMatchingRegex(t *testing.T) {
-	cfg := CreateConfig()
-	cfg.ResponseHeaderToRequestRegex = testAppHeaderRegex
-	cfg.DebugRequestHeader = "X-App-Debug"
-	cfg.DebugRequestHeaderValue = testDebugValue
-
-	handler := &testHandler{responseHeaders: map[string]string{testMetricsHeader: testMetricsValue}}
-	plugin, err := New(context.Background(), handler, cfg, pluginName)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	req.Header.Set(cfg.DebugRequestHeader, testDebugValue)
-	rr := httptest.NewRecorder()
-	plugin.ServeHTTP(rr, req)
-
-	if got := rr.Header().Get(testMetricsHeader); got != testMetricsValue {
-		t.Errorf("expected debug mode to keep the header in the response, got %q", got)
-	}
-	if got := req.Header.Get(cfg.DebugRequestHeader); got != "" {
-		t.Errorf("expected the debug header to be removed from the request, got %q", got)
-	}
-}

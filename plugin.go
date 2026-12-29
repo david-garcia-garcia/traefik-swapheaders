@@ -30,12 +30,6 @@ type Config struct {
 	// Logging configuration
 	LogLevel  string `json:"logLevel,omitempty"`  // Log level: "debug", "info", "warn", "error"
 	LogFormat string `json:"logFormat,omitempty"` // Log format: "json" or "text"
-
-	// Debug configuration
-	// If a request contains DebugRequestHeader with DebugRequestHeaderValue,
-	// matching headers will NOT be removed from the response (for browser inspection)
-	DebugRequestHeader      string `json:"debugRequestHeader,omitempty"`      // Request header name to check for debug mode
-	DebugRequestHeaderValue string `json:"debugRequestHeaderValue,omitempty"` // Request header value that enables debug mode
 }
 
 // CreateConfig creates the default plugin configuration.
@@ -98,9 +92,8 @@ func New(ctx context.Context, next http.Handler, cfg *Config, name string) (http
 func (p *Plugin) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 	// If response header interception is configured, wrap the response writer
 	if p.responseHeaderRegex != nil {
-		headerInterceptor := interceptor.NewResponseHeaderInterceptor(rw, req, p.responseHeaderRegex, p.logger, p.config.DebugRequestHeader, p.config.DebugRequestHeaderValue)
-		// After creating the interceptor, which reads the debug header from the request, and
-		// before ServeNext, which copies the headers for the next handler
+		headerInterceptor := interceptor.NewResponseHeaderInterceptor(rw, req, p.responseHeaderRegex, p.logger)
+		// Before ServeNext, which copies the headers for the next handler
 		if p.config.RemoveMatchingRequestHeaders {
 			p.removeMatchingRequestHeaders(req)
 		}
