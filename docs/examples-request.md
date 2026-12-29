@@ -31,7 +31,7 @@ http:
 
 ### Add a header only when it is missing
 
-Write the default first, and then the value of the client over it. A rule does nothing when the header it reads does not exist, so the default stays.
+`onlyIfMissing: true` leaves alone a header that already exists, even with an empty value.
 
 ```yaml
 http:
@@ -44,10 +44,7 @@ http:
               target: request
               header: X-Tenant
               value: public
-            - action: copy
-              from: originalRequest
-              to: request
-              header: X-Tenant
+              onlyIfMissing: true
 ```
 
 With the header:
@@ -62,6 +59,48 @@ Without it:
 | Who | Headers |
 | --- | --- |
 | Service receives | `X-Tenant: public` |
+
+### Use the first header that exists
+
+Each `copy` only writes when the previous ones found nothing. The first rule removes the value of the client, which could be false.
+
+```yaml
+http:
+  middlewares:
+    first-header:
+      plugin:
+        swapheaders:
+          onRequest:
+            - action: delete
+              target: request
+              header: X-Client-Address
+            - action: copy
+              from: request
+              to: request
+              header: CF-Connecting-IP
+              toHeader: X-Client-Address
+              onlyIfMissing: true
+            - action: copy
+              from: request
+              to: request
+              header: True-Client-IP
+              toHeader: X-Client-Address
+              onlyIfMissing: true
+```
+
+With both headers:
+
+| Who | Headers |
+| --- | --- |
+| Client sends | `CF-Connecting-IP: 192.0.2.1`<br>`True-Client-IP: 192.0.2.2`<br>`X-Client-Address: 192.0.2.3` |
+| Service receives | `X-Client-Address: 192.0.2.1` |
+
+With the second one:
+
+| Who | Headers |
+| --- | --- |
+| Client sends | `True-Client-IP: 192.0.2.2` |
+| Service receives | `X-Client-Address: 192.0.2.2` |
 
 ### Add another value
 
@@ -109,6 +148,44 @@ http:
 | --- | --- |
 | Client sends | `Cookie: theme=dark` |
 | Service receives | `Cookie: theme=dark; source=proxy` |
+
+### Add a header only in some requests
+
+`when` has the conditions of the rule. This one needs a header whose value matches `pattern`. The first rule removes the value that the client could send.
+
+```yaml
+http:
+  middlewares:
+    plan-by-tenant:
+      plugin:
+        swapheaders:
+          onRequest:
+            - action: delete
+              target: request
+              header: X-Plan
+            - action: set
+              target: request
+              header: X-Plan
+              value: premium
+              when:
+                - from: request
+                  header: X-Tenant
+                  pattern: '^(acme|globex)$'
+```
+
+When it matches:
+
+| Who | Headers |
+| --- | --- |
+| Client sends | `X-Tenant: acme` |
+| Service receives | `X-Plan: premium` |
+
+When it does not:
+
+| Who | Headers |
+| --- | --- |
+| Client sends | `X-Tenant: other`<br>`X-Plan: premium` |
+| Service does not receive | `X-Plan` |
 
 ## Delete
 
@@ -303,6 +380,40 @@ http:
 | Client sends | `X-User: ana` |
 | Service receives | `X-Account: ana` |
 | Service does not receive | `X-User` |
+
+### Rename a header unless the new one exists
+
+For clients that change to the new name little by little. When the new header exists, the rule does nothing, and the old one stays.
+
+```yaml
+http:
+  middlewares:
+    rename-if-missing:
+      plugin:
+        swapheaders:
+          onRequest:
+            - action: move
+              from: request
+              to: request
+              header: X-Auth-Token
+              toHeader: X-Api-Key
+              onlyIfMissing: true
+```
+
+An old client:
+
+| Who | Headers |
+| --- | --- |
+| Client sends | `X-Auth-Token: old` |
+| Service receives | `X-Api-Key: old` |
+| Service does not receive | `X-Auth-Token` |
+
+A client that sends both:
+
+| Who | Headers |
+| --- | --- |
+| Client sends | `X-Auth-Token: old`<br>`X-Api-Key: new` |
+| Service receives | `X-Api-Key: new`<br>`X-Auth-Token: old` |
 
 ### Copy a header to another name
 

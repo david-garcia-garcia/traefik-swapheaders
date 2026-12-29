@@ -22,6 +22,17 @@ BeforeDiscovery {
         @{ Name = "response-host"; Message = 'onResponse\[0\]: a response has no Host' }
         @{ Name = "two-hosts"; Message = 'onRequest\[0\]: a request has only one Host' }
         @{ Name = "second-rule"; Message = 'onRequest\[1\]: needs either header or headerRegex' }
+        @{ Name = "unknown-group"; Message = 'onRequest\[0\]: replacement uses \$1abc, which is not a group' }
+        @{ Name = "dollar-sign"; Message = 'onRequest\[0\]: replacement uses \$5, which is not a group' }
+        @{ Name = "missing-append"; Message = 'onRequest\[0\]: onlyIfMissing cannot be used with append' }
+        @{ Name = "when-unknown-from"; Message = 'onResponse\[0\]: when\[0\]: unknown from "path"' }
+        @{ Name = "when-unknown-field"; Message = 'onResponse\[0\]: when\[0\]: unknown fields: value' }
+        @{ Name = "when-without-from"; Message = 'onResponse\[0\]: when\[0\]: needs from' }
+        @{ Name = "when-without-header"; Message = 'onResponse\[0\]: when\[1\]: needs header' }
+        @{ Name = "when-early-status"; Message = 'onRequest\[0\]: when\[0\]: the response does not exist yet' }
+        @{ Name = "status-with-header"; Message = 'onResponse\[0\]: when\[0\]: status does not use header' }
+        @{ Name = "status-without-pattern"; Message = 'onResponse\[0\]: when\[0\]: status needs pattern' }
+        @{ Name = "value-from"; Message = 'onRequest\[0\]: unknown fields: valueFrom' }
         @{ Name = "unknown-option"; Message = 'unknown options: responseHeaderToRequestRegex' }
     )
 }

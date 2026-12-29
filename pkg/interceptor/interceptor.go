@@ -62,13 +62,14 @@ func (r *Interceptor) ServeNext(next http.Handler) {
 
 	// The server sends the headers itself when the handler writes nothing
 	if !r.headersWritten && !r.hijacked {
-		r.applyResponseRules()
+		r.applyResponseRules(http.StatusOK)
 	}
 }
 
 // applyResponseRules applies the rules to the final response.
-func (r *Interceptor) applyResponseRules() {
+func (r *Interceptor) applyResponseRules(code int) {
 	r.headersWritten = true
+	r.sets.Status = code
 	r.sets.Response = rules.NewHeaders(r.Header())
 	r.onResponse.Apply(r.sets)
 }
@@ -76,6 +77,7 @@ func (r *Interceptor) applyResponseRules() {
 // writeInformational sends a response that comes before the final one, such as 103 Early Hints.
 func (r *Interceptor) writeInformational(code int) {
 	header := r.Header()
+	r.sets.Status = code
 	before := r.onResponse.ApplyInformational(r.sets, header)
 	r.ResponseWriter.WriteHeader(code)
 
@@ -141,7 +143,7 @@ func (r *Interceptor) WriteHeader(code int) {
 		return
 	}
 
-	r.applyResponseRules()
+	r.applyResponseRules(code)
 	r.ResponseWriter.WriteHeader(code)
 }
 

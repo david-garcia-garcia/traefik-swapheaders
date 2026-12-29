@@ -13,7 +13,7 @@ The list is the moment:
 - `onRequest` rules run before the service is called.
 - `onResponse` rules run before the response is sent to the client.
 
-Each list runs in the written order, and each rule sees what the previous ones did.
+Each list runs in the written order, and each rule sees what the previous ones did. A rule can also have [conditions](configuration.md#conditions), such as the status code of the response.
 
 ## Which headers it uses
 

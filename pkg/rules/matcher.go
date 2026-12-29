@@ -42,7 +42,7 @@ func (m matcher) selects(name string) bool {
 // names returns the selected headers that exist, sorted so that the result is always the same.
 func (m matcher) names(headers *Headers) []string {
 	if m.regex == nil {
-		if len(headers.values[m.name]) == 0 {
+		if !headers.has(m.name) {
 			return nil
 		}
 		return []string{m.name}

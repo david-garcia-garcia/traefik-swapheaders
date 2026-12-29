@@ -13,8 +13,15 @@ type HeaderSets struct {
 	Request  *Headers
 	Response *Headers
 
+	// Status is the status code of the response, for the conditions.
+	Status int
 	// Path is the path of the request, for the logs.
 	Path string
+}
+
+// isHeaderSet reports whether a header set has this name.
+func isHeaderSet(name string) bool {
+	return name == SetRequest || name == SetResponse || name == SetOriginalRequest
 }
 
 // byName returns the header set that a rule names.
@@ -62,6 +69,11 @@ func (h *Headers) ApplyChanges(destination http.Header) {
 	for name, values := range h.added {
 		destination[name] = append(cloneValues(destination[name]), values...)
 	}
+}
+
+// has reports whether the header exists, even with an empty value.
+func (h *Headers) has(name string) bool {
+	return len(h.values[name]) > 0
 }
 
 // set overwrites the values of a header.

@@ -139,6 +139,51 @@ http:
 | Client does not receive | `X-Time-Db`<br>`X-Time-App` |
 | Access log has | `X-Timings: app=30; db=12` |
 
+### Log a response header only when there is an error
+
+The last rule hides the header from the client in every response.
+
+```yaml
+http:
+  middlewares:
+    log-error-detail:
+      plugin:
+        swapheaders:
+          onRequest:
+            - action: delete
+              target: request
+              header: X-App-Detail
+          onResponse:
+            - action: copy
+              from: response
+              to: request
+              header: X-App-Detail
+              when:
+                - from: status
+                  pattern: '^5'
+            - action: delete
+              target: response
+              header: X-App-Detail
+```
+
+An error:
+
+| Who | Headers |
+| --- | --- |
+| Response status | `500` |
+| Service responds with | `X-App-Detail: database timeout` |
+| Client does not receive | `X-App-Detail` |
+| Access log has | `X-App-Detail: database timeout` |
+
+Any other response:
+
+| Who | Headers |
+| --- | --- |
+| Response status | `200` |
+| Service responds with | `X-App-Detail: 12 rows` |
+| Client does not receive | `X-App-Detail` |
+| Access log does not have | `X-App-Detail` |
+
 ## Change only what is logged
 
 ### Add a mark to the log

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -19,6 +20,15 @@ const (
 	OnResponse Phase = "onResponse"
 )
 
+// Errors that a rule and its conditions share.
+var (
+	errNoResponseYet = errors.New("the response does not exist yet: use onResponse")
+	errResponseHost  = errors.New("a response has no Host")
+)
+
+// groupReference finds what Go replaces in a replacement: $$, $name and ${name}.
+var groupReference = regexp.MustCompile(`\$(?:\$|\{([\p{L}\p{Nd}_]+)\}|([\p{L}\p{Nd}_]+))`)
+
 // Fields that each action needs and accepts, besides header and headerRegex.
 var (
 	requiredFields = map[string][]string{
@@ -30,10 +40,10 @@ var (
 		ActionMove:    {fieldFrom, fieldTo},
 	}
 	optionalFields = map[string][]string{
-		ActionSet:     {fieldAppend, fieldSeparator},
+		ActionSet:     {fieldAppend, fieldSeparator, fieldMissing},
 		ActionReplace: {fieldReplacement},
-		ActionCopy:    {fieldToHeader, fieldAppend, fieldSeparator},
-		ActionMove:    {fieldToHeader, fieldAppend, fieldSeparator},
+		ActionCopy:    {fieldToHeader, fieldAppend, fieldSeparator, fieldMissing},
+		ActionMove:    {fieldToHeader, fieldAppend, fieldSeparator, fieldMissing},
 	}
 )
 
@@ -67,6 +77,8 @@ func compileRule(phase Phase, rule Rule) (compiledRule, error) {
 		replacement: rule.Replacement,
 		append:      rule.Append,
 		separator:   rule.Separator,
+
+		onlyIfMissing: rule.OnlyIfMissing,
 	}
 	if rule.Target != "" {
 		compiled.source, compiled.destination = rule.Target, rule.Target
@@ -83,9 +95,15 @@ func compileRule(phase Phase, rule Rule) (compiledRule, error) {
 	if compiled.pattern, err = regexp.Compile(rule.Pattern); err != nil {
 		return compiledRule{}, fmt.Errorf("invalid pattern %q: %w", rule.Pattern, err)
 	}
+	if compiled.conditions, err = compileConditions(phase, rule.When); err != nil {
+		return compiledRule{}, err
+	}
 
 	// Combinations that are valid field by field, but cannot work
 	if err := checkValues(rule); err != nil {
+		return compiledRule{}, err
+	}
+	if err := checkGroups(compiled.pattern, rule.Replacement); err != nil {
 		return compiledRule{}, err
 	}
 	if err := checkHeaderSets(phase, compiled); err != nil {
@@ -131,6 +149,9 @@ func checkValues(rule Rule) error {
 	if rule.Separator != "" && !rule.Append {
 		return errors.New("separator needs append: true")
 	}
+	if rule.OnlyIfMissing && rule.Append {
+		return errors.New("onlyIfMissing cannot be used with append")
+	}
 	for _, text := range []string{rule.Value, rule.Replacement, rule.Separator} {
 		if strings.ContainsAny(text, "\r\n\x00") {
 			return errors.New("header values cannot contain line breaks or null characters")
@@ -139,18 +160,39 @@ func checkValues(rule Rule) error {
 	return nil
 }
 
+// checkGroups checks that the replacement only uses groups of the pattern. Go replaces any other
+// one with nothing, which would silently remove part of the value: $1abc is a group named 1abc.
+func checkGroups(pattern *regexp.Regexp, replacement string) error {
+	for _, reference := range groupReference.FindAllStringSubmatch(replacement, -1) {
+		name := reference[1] + reference[2]
+		if name == "" || contains(pattern.SubexpNames(), name) {
+			continue
+		}
+		number, err := strconv.Atoi(name)
+		if err != nil || strconv.Itoa(number) != name || number > pattern.NumSubexp() {
+			return fmt.Errorf("replacement uses %s, which is not a group of pattern: write ${1} before a letter, a digit or _, and $$ for a dollar sign", reference[0])
+		}
+	}
+	return nil
+}
+
+// checkHeaderSet checks that a header set exists and can be read in the phase.
+func checkHeaderSet(phase Phase, name string) error {
+	if !isHeaderSet(name) {
+		return fmt.Errorf("unknown header set %q: use %s, %s or %s", name, SetRequest, SetResponse, SetOriginalRequest)
+	}
+	if name == SetResponse && phase == OnRequest {
+		return errNoResponseYet
+	}
+	return nil
+}
+
 // checkHeaderSets checks that the header sets exist and can be used in the phase.
 func checkHeaderSets(phase Phase, rule compiledRule) error {
 	// Both sets must exist in this phase
 	for _, name := range []string{rule.source, rule.destination} {
-		switch name {
-		case SetRequest, SetOriginalRequest:
-		case SetResponse:
-			if phase == OnRequest {
-				return errors.New("the response does not exist yet: use onResponse")
-			}
-		default:
-			return fmt.Errorf("unknown header set %q: use %s, %s or %s", name, SetRequest, SetResponse, SetOriginalRequest)
+		if err := checkHeaderSet(phase, name); err != nil {
+			return err
 		}
 	}
 
@@ -175,7 +217,7 @@ func checkHost(phase Phase, rule compiledRule) error {
 	removesHost := readsHost && rule.action == ActionMove
 
 	if readsHost && rule.source == SetResponse || writesHost && rule.destination == SetResponse {
-		return errors.New("a response has no Host")
+		return errResponseHost
 	}
 	if (writesHost || removesHost) && phase == OnResponse {
 		return errors.New("changing the request Host has no effect in onResponse")

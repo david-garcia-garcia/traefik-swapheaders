@@ -43,6 +43,38 @@ The middleware SHALL support `set`, `delete`, `replace`, `case`, `copy` and `mov
 - **WHEN** a `move` with `headerRegex` and `toHeader` matches several headers
 - **THEN** the destination holds every value and the matched headers are gone
 
+### Requirement: Conditions
+
+A rule SHALL run only when every condition of its `when` list is true at that moment. A condition reads the values of a header of any header set, or the status code of the response, which is not a header. It is true when one value matches `pattern`, or when the header exists if there is no `pattern`, and `not` inverts it. The middleware SHALL reject a condition that reads the response or its status in `onRequest`.
+
+#### Scenario: Status and header
+
+- **WHEN** a rule has a condition on `status` and another on the response `Content-Type`
+- **THEN** it runs only for the responses that meet both
+
+#### Scenario: Missing header
+
+- **WHEN** a condition has a header, `not: true` and no `pattern`
+- **THEN** the rule runs only when that header does not exist
+
+### Requirement: Write only when missing
+
+With `onlyIfMissing`, `set`, `copy` and `move` SHALL NOT change a header that exists, even with an empty value, and a `move` that cannot write SHALL keep the header it read.
+
+#### Scenario: Default value
+
+- **WHEN** a rule sets a response header with `onlyIfMissing` and the backend sends it
+- **THEN** the client receives the value of the backend
+
+### Requirement: Values are literal
+
+The middleware SHALL write `value` exactly as configured, so that generated values can be added later as another field without changing existing configurations.
+
+#### Scenario: Text that looks like a variable
+
+- **WHEN** a rule sets a header to `${path}`
+- **THEN** the backend receives `${path}`
+
 ### Requirement: Host is selected only by name
 
 The middleware SHALL treat `Host` as a request header that only a literal name selects.
@@ -54,7 +86,7 @@ The middleware SHALL treat `Host` as a request header that only a literal name s
 
 ### Requirement: Invalid rules stop the middleware from loading
 
-The middleware SHALL reject unknown actions, missing fields, and unknown or unused fields of a rule, with an error that names the phase and the index of the rule. It SHALL also reject unknown options outside the rules.
+The middleware SHALL reject unknown actions, missing fields, and unknown or unused fields of a rule, with an error that names the phase and the index of the rule. It SHALL also reject unknown options outside the rules, and a `replacement` that uses a group that `pattern` does not have.
 
 #### Scenario: Misspelled field
 

@@ -45,6 +45,6 @@ uv run --no-project --with-requirements docs-site/requirements.txt python docs-s
 The examples are also tests. The integration tests load every example of the `examples-*.md` pages into Traefik, send the request of its table, and check each row. To add one, write a `###` section with:
 
 1. A `yaml` block that starts with `http:` and `middlewares:`. The name of the middleware must not be used in another example. When there are several, the test runs them in the written order.
-2. One or more tables with `Who` and `Headers`, with only the rows you need: *Client sends*, *Service receives*, *Service does not receive*, *Service responds with*, *Client receives*, *Client does not receive*, *Access log has* and *Access log does not have*.
+2. One or more tables with `Who` and `Headers`, with only the rows you need: *Client sends*, *Service receives*, *Service does not receive*, *Service responds with*, *Response status*, *Client receives*, *Client does not receive*, *Access log has* and *Access log does not have*.
 
 Then add it to [the list](examples.md) and run `./Test-Integration.ps1`.

@@ -23,8 +23,11 @@ These details are different:
 - `copy` and `move` keep every value of a header. htransformation keeps only one.
 - Joining creates the header when it does not exist. `Join` does nothing.
 - `set` does not accept an empty value.
+- In `replacement`, write `${1}abc` where `ValueReplace` has `$1abc`, and `$$5` for the text `$5`. The plugin does not load with the other form.
 
 htransformation has no rule for these:
 
 - [Log a response header](examples-logging.md) without sending it to the client.
+- Run a rule only [with some status codes or headers](examples-response.md#only-in-some-responses).
+- Write a header [only when it is missing](examples-request.md#add-a-header-only-when-it-is-missing).
 - Use the value that a header had [before the rules changed it](examples-both.md#return-a-header-that-the-service-does-not-get).

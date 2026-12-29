@@ -12,6 +12,11 @@ func newTestLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
 
+// deleteWhen returns a valid rule with these conditions.
+func deleteWhen(conditions ...Condition) Rule {
+	return Rule{Action: "delete", Target: "request", Header: "A", When: conditions}
+}
+
 func TestCompile_RejectsInvalidRules(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -73,6 +78,26 @@ func TestCompile_RejectsInvalidRules(t *testing.T) {
 		{"AppendCopyToHost", OnRequest, Rule{Action: "copy", From: "request", To: "request", Header: "A", ToHeader: "Host", Append: true}, "only one Host"},
 		{"SetRequestHostInOnResponse", OnResponse, Rule{Action: "set", Target: "request", Header: "Host", Value: "a"}, "no effect in onResponse"},
 		{"MoveRequestHostInOnResponse", OnResponse, Rule{Action: "move", From: "request", To: "response", Header: "Host", ToHeader: "A"}, "no effect in onResponse"},
+		{"GroupFollowedByText", OnRequest, Rule{Action: "replace", Target: "request", Header: "A", Pattern: "(a)", Replacement: "$1abc"}, "replacement uses $1abc, which is not a group"},
+		{"GroupThatDoesNotExist", OnRequest, Rule{Action: "replace", Target: "request", Header: "A", Pattern: "(a)", Replacement: "$1-$2"}, "replacement uses $2, which is not a group"},
+		{"DollarSign", OnRequest, Rule{Action: "replace", Target: "request", Header: "A", Pattern: "free", Replacement: "$5"}, "replacement uses $5, which is not a group"},
+		{"UnknownNamedGroup", OnRequest, Rule{Action: "replace", Target: "request", Header: "A", Pattern: "(?P<id>a)", Replacement: "${other}"}, "replacement uses ${other}, which is not a group"},
+		{"GroupWithLeadingZero", OnRequest, Rule{Action: "replace", Target: "request", Header: "A", Pattern: "(a)", Replacement: "$01"}, "replacement uses $01, which is not a group"},
+		{"OnlyIfMissingWithAppend", OnRequest, Rule{Action: "set", Target: "request", Header: "A", Value: "1", Append: true, OnlyIfMissing: true}, "onlyIfMissing cannot be used with append"},
+		{"DeleteWithOnlyIfMissing", OnRequest, Rule{Action: "delete", Target: "request", Header: "A", OnlyIfMissing: true}, "delete does not use onlyIfMissing"},
+
+		{"WhenWithoutFrom", OnRequest, deleteWhen(Condition{Header: "B"}), "when[0]: needs from"},
+		{"WhenUnknownFrom", OnRequest, deleteWhen(Condition{From: "path", Pattern: "a"}), `when[0]: unknown from "path"`},
+		{"WhenUnknownFields", OnRequest, deleteWhen(Condition{From: "request", Header: "B", Unknown: map[string]interface{}{"value": "1"}}), "when[0]: unknown fields: value"},
+		{"WhenWithoutHeader", OnRequest, deleteWhen(Condition{From: "request", Pattern: "a"}), "when[0]: needs header"},
+		{"WhenInvalidHeader", OnRequest, deleteWhen(Condition{From: "request", Header: "a b"}), `when[0]: header "a b" is not a valid header name`},
+		{"WhenInvalidPattern", OnRequest, deleteWhen(Condition{From: "request", Header: "B", Pattern: "("}), `when[0]: invalid pattern "("`},
+		{"WhenStatusTooEarly", OnRequest, deleteWhen(Condition{From: "status", Pattern: "5"}), "when[0]: the response does not exist yet"},
+		{"WhenResponseTooEarly", OnRequest, deleteWhen(Condition{From: "response", Header: "B"}), "when[0]: the response does not exist yet"},
+		{"WhenStatusWithHeader", OnResponse, deleteWhen(Condition{From: "status", Header: "B", Pattern: "5"}), "when[0]: status does not use header"},
+		{"WhenStatusWithoutPattern", OnResponse, deleteWhen(Condition{From: "status"}), "when[0]: status needs pattern"},
+		{"WhenResponseHost", OnResponse, deleteWhen(Condition{From: "response", Header: "host"}), "when[0]: a response has no Host"},
+		{"SecondWhen", OnRequest, deleteWhen(Condition{From: "request", Header: "B"}, Condition{From: "request"}), "when[1]: needs header"},
 		{"WriteRequestHostInOnResponse", OnResponse, Rule{Action: "copy", From: "response", To: "request", Header: "A", ToHeader: "HOST"}, "no effect in onResponse"},
 	}
 
@@ -106,6 +131,8 @@ func TestCompile_AcceptsValidRules(t *testing.T) {
 		{"CopyHostToOtherResponseHeader", OnResponse, Rule{Action: "copy", From: "request", To: "response", Header: "Host", ToHeader: "X-Host"}},
 		{"WriteHostInOnRequest", OnRequest, Rule{Action: "copy", From: "request", To: "request", Header: "A", ToHeader: "Host"}},
 		{"RegexToOneHeaderOfTheSameSet", OnRequest, Rule{Action: "move", From: "request", To: "request", HeaderRegex: "^x-", ToHeader: "X-All"}},
+		{"WhenRequestHost", OnResponse, deleteWhen(Condition{From: "request", Header: "Host", Pattern: "^a"})},
+		{"WhenOriginalRequestInOnRequest", OnRequest, deleteWhen(Condition{From: "originalRequest", Header: "B", Not: true})},
 		{"SymbolsInHeaderName", OnRequest, Rule{Action: "delete", Target: "request", Header: "a!#$%&'*+-.^_`|~9"}},
 	}
 
@@ -143,6 +170,8 @@ func TestForgeableRules(t *testing.T) {
 		{"RenamedNeedsTheNewName", deleteRequest(Rule{HeaderRegex: "^x-app-"}), logRenamed, true},
 		{"RenamedWithTheNewName", deleteRequest(Rule{Header: "X-Log"}), logRenamed, false},
 		{"MovedAway", []Rule{{Action: "move", From: "request", To: "request", Header: "X-App-User", ToHeader: "X-Client-User"}}, logOne, false},
+		{"DeletedOnlySometimes", deleteRequest(Rule{Header: "X-App-User", When: []Condition{{From: "request", Header: "A"}}}), logOne, true},
+		{"MovedOnlySometimes", []Rule{{Action: "move", From: "request", To: "request", Header: "X-App-User", ToHeader: "X-Client-User", OnlyIfMissing: true}}, logOne, true},
 		{"CopiedOnly", []Rule{{Action: "copy", From: "request", To: "request", Header: "X-App-User", ToHeader: "X-Client-User"}}, logOne, true},
 		{"ResponseToResponse", nil, Rule{Action: "copy", From: "response", To: "response", Header: "A", ToHeader: "B"}, false},
 	}

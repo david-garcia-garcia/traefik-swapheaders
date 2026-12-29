@@ -86,7 +86,8 @@ class EchoHandler(BaseHTTPRequestHandler):
         # A 204 or 304 response has no body, and bytes after it would break the connection
         has_body = status not in (204, 304)
         if has_body:
-            self.send_header("Content-Type", "application/json")
+            if not any(header.lower().startswith("content-type:") for header in query.get("h", [])):
+                self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(content) + (1 if aborts else 0)))
         self.end_headers()
         if has_body and self.command != "HEAD":

@@ -1,0 +1,88 @@
+# Rules used by integration-conditions.Tests.ps1: when, onlyIfMissing and literal values.
+http:
+  routers:
+    when-status: {rule: "Path(`/when/status`)", entryPoints: [web], middlewares: [when-status], service: echo@file}
+    when-status-not: {rule: "Path(`/when/status-not`)", entryPoints: [web], middlewares: [when-status-not], service: echo@file}
+    when-header: {rule: "Path(`/when/header`)", entryPoints: [web], middlewares: [when-header], service: echo@file}
+    when-both: {rule: "Path(`/when/both`)", entryPoints: [web], middlewares: [when-both], service: echo@file}
+    when-order: {rule: "Path(`/when/order`)", entryPoints: [web], middlewares: [when-order], service: echo@file}
+    when-sources: {rule: "Path(`/when/sources`)", entryPoints: [web], middlewares: [when-sources], service: echo@file}
+    when-hints: {rule: "Path(`/when/hints`)", entryPoints: [web], middlewares: [when-hints], service: echo@file}
+    when-missing: {rule: "Path(`/when/missing`)", entryPoints: [web], middlewares: [when-missing], service: echo@file}
+    when-missing-regex: {rule: "Path(`/when/missing-regex`)", entryPoints: [web], middlewares: [when-missing-regex], service: echo@file}
+    when-literal: {rule: "Path(`/when/literal`)", entryPoints: [web], middlewares: [when-literal], service: echo@file}
+    when-down: {rule: "Path(`/when/down`)", entryPoints: [web], middlewares: [when-status], service: down@file}
+    when-denied: {rule: "Path(`/when/denied`)", entryPoints: [web], middlewares: [when-status, deny@file], service: echo@file}
+
+  middlewares:
+    when-status:
+      plugin:
+        swapheaders:
+          onResponse:
+            - {action: set, target: response, value: "1", header: X-Client-Error, when: [{from: status, pattern: "^4"}]}
+            - {action: set, target: response, value: "1", header: X-Server-Error, when: [{from: status, pattern: "^5"}]}
+            - {action: set, target: response, value: "1", header: X-Not-Found, when: [{from: status, pattern: 404}]}
+            - {action: set, target: response, value: "1", header: X-Ok, when: [{from: status, pattern: "^(200|204)$"}]}
+    when-status-not:
+      plugin:
+        swapheaders:
+          onResponse:
+            - {action: set, target: response, value: "1", header: X-Not-Ok, when: [{from: status, pattern: "^2", not: true}]}
+    when-header:
+      plugin:
+        swapheaders:
+          onResponse:
+            - {action: set, target: response, value: "1", header: X-Html, when: [{from: response, header: content-type, pattern: "^text/html"}]}
+            - {action: set, target: response, value: "1", header: X-Not-Html, when: [{from: response, header: Content-Type, pattern: "^text/html", not: true}]}
+            - {action: set, target: response, value: "1", header: X-Has-B, when: [{from: response, header: Set-Cookie, pattern: "^b="}]}
+            - {action: set, target: response, value: "1", header: X-Has-Cookies, when: [{from: response, header: Set-Cookie}]}
+            - {action: set, target: response, value: "1", header: X-No-Cookies, when: [{from: response, header: Set-Cookie, not: true}]}
+    when-both:
+      plugin:
+        swapheaders:
+          onResponse:
+            - {action: set, target: response, value: "1", header: X-Both, when: [{from: status, pattern: "^5"}, {from: response, header: Content-Type, pattern: "^text/html"}]}
+    when-order:
+      plugin:
+        swapheaders:
+          onResponse:
+            - {action: set, target: response, value: "1", header: X-First}
+            - {action: set, target: response, value: "1", header: X-Second, when: [{from: response, header: X-First}]}
+            - {action: delete, target: response, header: X-First}
+            - {action: set, target: response, value: "1", header: X-Third, when: [{from: response, header: X-First}]}
+    when-sources:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: set, target: request, header: X-Mode, value: rule, when: [{from: request, header: Host, pattern: "^client"}]}
+            - {action: set, target: request, header: X-Seen, value: "1", when: [{from: originalRequest, header: X-Mode, pattern: "^sent$"}, {from: request, header: X-Mode, pattern: "^rule$"}]}
+          onResponse:
+            - {action: set, target: response, value: "1", header: X-From-Request, when: [{from: request, header: X-Mode, pattern: "^rule$"}]}
+            - {action: set, target: response, value: "1", header: X-From-Original, when: [{from: originalRequest, header: X-Mode, pattern: "^sent$"}]}
+    when-hints:
+      plugin:
+        swapheaders:
+          onResponse:
+            - {action: delete, target: response, header: Link, when: [{from: status, pattern: "^103$"}]}
+            - {action: delete, target: response, header: X-Final, when: [{from: status, pattern: "^200$"}]}
+    when-missing:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: set, target: request, header: X-Set, value: rule, onlyIfMissing: true}
+            - {action: copy, from: request, to: request, header: X-Source, toHeader: X-Copied, onlyIfMissing: true}
+            - {action: move, from: request, to: request, header: X-Old, toHeader: X-New, onlyIfMissing: true}
+          onResponse:
+            - {action: set, target: response, header: X-Set, value: rule, onlyIfMissing: true}
+            - {action: copy, from: response, to: response, header: X-Source, toHeader: X-Copied, onlyIfMissing: true}
+            - {action: move, from: response, to: response, header: X-Old, toHeader: X-New, onlyIfMissing: true}
+    when-missing-regex:
+      plugin:
+        swapheaders:
+          onResponse:
+            - {action: copy, from: originalRequest, to: response, headerRegex: "^x-app-", onlyIfMissing: true}
+    when-literal:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: set, target: request, header: X-Literal, value: '${path} {uuid} $1 %REQ(:PATH)%'}

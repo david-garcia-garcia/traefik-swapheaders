@@ -40,6 +40,7 @@ const (
 	fieldReplacement = "replacement"
 	fieldAppend      = "append"
 	fieldSeparator   = "separator"
+	fieldMissing     = "onlyIfMissing"
 )
 
 // Rule is one header rule of the configuration.
@@ -71,6 +72,11 @@ type Rule struct {
 	Append bool `json:"append,omitempty"`
 	// Separator makes Append join every value into one.
 	Separator string `json:"separator,omitempty"`
+	// OnlyIfMissing makes set, copy and move leave alone a header that already exists.
+	OnlyIfMissing bool `json:"onlyIfMissing,omitempty"`
+
+	// When are the conditions of the rule. All of them have to be true for it to run.
+	When []Condition `json:"when,omitempty"`
 
 	// Unknown receives the fields that do not exist, which Traefik would otherwise ignore.
 	Unknown map[string]interface{} `json:"-" mapstructure:",remain"`
@@ -93,6 +99,7 @@ func (r Rule) configuredFields() []string {
 		{fieldReplacement, r.Replacement != ""},
 		{fieldAppend, r.Append},
 		{fieldSeparator, r.Separator != ""},
+		{fieldMissing, r.OnlyIfMissing},
 	}
 
 	var names []string

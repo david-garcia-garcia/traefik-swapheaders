@@ -58,6 +58,8 @@ BeforeDiscovery {
         "replace replacement", "replace without replacement", "case header", "case headerRegex", "case lower", "case upper"
         "copy header", "copy headerRegex", "copy toHeader", "copy without toHeader"
         "move header", "move headerRegex", "move toHeader", "move without toHeader", "move append", "move separator"
+        "set onlyIfMissing", "copy onlyIfMissing", "move onlyIfMissing"
+        "when request", "when response", "when originalRequest", "when status", "when not", "when without pattern", "when several"
     )
 }
 
@@ -81,6 +83,12 @@ BeforeAll {
                 $script:Combined += (@($phase, $rule.action, $rule.target, $rule.from, $rule.to) | Where-Object { $_ }) -join " "
                 $script:Used += $rule.Keys | ForEach-Object { "$($rule.action) $_" }
                 $script:Used += "$($rule.action) $($rule.value)"
+                foreach ($condition in $rule.when) {
+                    $script:Used += "when $($condition.from)"
+                    if ($condition.not) { $script:Used += "when not" }
+                    if (-not $condition.pattern) { $script:Used += "when without pattern" }
+                }
+                if ($rule.when.Count -gt 1) { $script:Used += "when several" }
                 foreach ($option in "replacement", "toHeader") {
                     if (-not $rule[$option]) { $script:Used += "$($rule.action) without $option" }
                 }
@@ -99,8 +107,9 @@ BeforeAll {
 
 Describe "Documentation examples" {
     It "<Page> › <Title> (<Number>)" -ForEach $script:Examples {
-        $result = Send-RulesRequest -Path "/examples/$Name" -Headers $Rows["Client sends"] -ResponseHeaders $Rows["Service responds with"]
-        $result.Status | Should -BeExactly 200
+        $status = $Rows["Response status"] ? [int]$Rows["Response status"][0] : 200
+        $result = Send-RulesRequest -Path "/examples/$Name" -Headers $Rows["Client sends"] -ResponseHeaders $Rows["Service responds with"] -Status $status
+        $result.Status | Should -BeExactly $status
         $log = Get-RulesLogEntry $result.Id
 
         Assert-Headers $Rows["Service receives"] { param($name) $result.Backend[$name.ToLower()] } "the service receives"
@@ -110,7 +119,7 @@ Describe "Documentation examples" {
         foreach ($name in $Rows["Client does not receive"]) { $result.Client.Keys | Should -Not -Contain $name }
         foreach ($name in $Rows["Access log does not have"]) { $log.Keys | Should -Not -Contain "request_$name" }
 
-        $known = "Client sends", "Service receives", "Service does not receive", "Service responds with", "Client receives", "Client does not receive", "Access log has", "Access log does not have"
+        $known = "Client sends", "Service receives", "Service does not receive", "Service responds with", "Response status", "Client receives", "Client does not receive", "Access log has", "Access log does not have"
         $Rows.Keys | Where-Object { $_ -notin $known } | Should -BeNullOrEmpty -Because "a row with another name would not be checked"
     }
 

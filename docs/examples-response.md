@@ -51,8 +51,6 @@ http:
 
 ### Add a header only when the service sends none
 
-The response has no original copy, so keep the value in another header while the default is written. The last rule does nothing when there was no value.
-
 ```yaml
 http:
   middlewares:
@@ -60,20 +58,11 @@ http:
       plugin:
         swapheaders:
           onResponse:
-            - action: move
-              from: response
-              to: response
-              header: Cache-Control
-              toHeader: X-Kept
             - action: set
               target: response
               header: Cache-Control
               value: no-cache
-            - action: move
-              from: response
-              to: response
-              header: X-Kept
-              toHeader: Cache-Control
+              onlyIfMissing: true
 ```
 
 With the header:
@@ -82,14 +71,12 @@ With the header:
 | --- | --- |
 | Service responds with | `Cache-Control: max-age=60` |
 | Client receives | `Cache-Control: max-age=60` |
-| Client does not receive | `X-Kept` |
 
 Without it:
 
 | Who | Headers |
 | --- | --- |
 | Client receives | `Cache-Control: no-cache` |
-| Client does not receive | `X-Kept` |
 
 ### Add another cookie
 
@@ -135,6 +122,155 @@ http:
 | --- | --- |
 | Service responds with | `Vary: Accept-Language` |
 | Client receives | `Vary: Accept-Language, X-Tenant` |
+
+## Only in some responses
+
+A rule with `when` only runs when all its conditions are true. See [the reference](configuration.md#conditions).
+
+### Do not cache errors
+
+`from: status` is the status code. `^[45]` matches every code that starts with 4 or 5.
+
+```yaml
+http:
+  middlewares:
+    no-cache-errors:
+      plugin:
+        swapheaders:
+          onResponse:
+            - action: set
+              target: response
+              header: Cache-Control
+              value: no-store
+              when:
+                - from: status
+                  pattern: '^[45]'
+```
+
+An error:
+
+| Who | Headers |
+| --- | --- |
+| Response status | `503` |
+| Service responds with | `Cache-Control: max-age=60` |
+| Client receives | `Cache-Control: no-store` |
+
+Any other response:
+
+| Who | Headers |
+| --- | --- |
+| Response status | `200` |
+| Service responds with | `Cache-Control: max-age=60` |
+| Client receives | `Cache-Control: max-age=60` |
+
+### Add a header only to HTML pages
+
+The content type is a header like any other.
+
+```yaml
+http:
+  middlewares:
+    csp-for-html:
+      plugin:
+        swapheaders:
+          onResponse:
+            - action: set
+              target: response
+              header: Content-Security-Policy
+              value: "default-src 'self'"
+              when:
+                - from: response
+                  header: Content-Type
+                  pattern: '^text/html'
+```
+
+A page:
+
+| Who | Headers |
+| --- | --- |
+| Service responds with | `Content-Type: text/html; charset=utf-8` |
+| Client receives | `Content-Security-Policy: default-src 'self'` |
+
+An image:
+
+| Who | Headers |
+| --- | --- |
+| Service responds with | `Content-Type: image/png` |
+| Client does not receive | `Content-Security-Policy` |
+
+### Use several conditions
+
+All of them have to be true. Here, only the images that were found.
+
+```yaml
+http:
+  middlewares:
+    cache-images:
+      plugin:
+        swapheaders:
+          onResponse:
+            - action: set
+              target: response
+              header: Cache-Control
+              value: 'public, max-age=86400'
+              when:
+                - from: status
+                  pattern: '^200$'
+                - from: response
+                  header: Content-Type
+                  pattern: '^image/'
+```
+
+Both are true:
+
+| Who | Headers |
+| --- | --- |
+| Response status | `200` |
+| Service responds with | `Content-Type: image/png` |
+| Client receives | `Cache-Control: public, max-age=86400` |
+
+Only one is true:
+
+| Who | Headers |
+| --- | --- |
+| Response status | `404` |
+| Service responds with | `Content-Type: image/png` |
+| Client does not receive | `Cache-Control` |
+
+### Send a header only to who asks for it
+
+`not: true` is the opposite: without `pattern`, the header must not exist. The condition can read the request in `onResponse`.
+
+```yaml
+http:
+  middlewares:
+    timing-on-request:
+      plugin:
+        swapheaders:
+          onResponse:
+            - action: delete
+              target: response
+              header: Server-Timing
+              when:
+                - from: originalRequest
+                  header: X-Show-Timing
+                  not: true
+```
+
+A client that asks:
+
+| Who | Headers |
+| --- | --- |
+| Client sends | `X-Show-Timing: 1` |
+| Service responds with | `Server-Timing: db;dur=53` |
+| Client receives | `Server-Timing: db;dur=53` |
+
+Any other client:
+
+| Who | Headers |
+| --- | --- |
+| Service responds with | `Server-Timing: db;dur=53` |
+| Client does not receive | `Server-Timing` |
 
 ## Hide
 

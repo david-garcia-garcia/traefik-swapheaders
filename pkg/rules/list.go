@@ -27,11 +27,31 @@ type compiledRule struct {
 	replacement string
 	append      bool
 	separator   string
+
+	onlyIfMissing bool
+	conditions    []compiledCondition
 }
 
-// takesOutOf reports whether the rule removes the headers it selects from the header set.
-func (r compiledRule) takesOutOf(headerSet string) bool {
-	return r.source == headerSet && (r.action == ActionDelete || r.action == ActionMove)
+// runs reports whether every condition of the rule is true.
+func (r compiledRule) runs(sets HeaderSets) bool {
+	for _, condition := range r.conditions {
+		if !condition.holds(sets) {
+			return false
+		}
+	}
+	return true
+}
+
+// canWrite reports whether the rule can write the header, which onlyIfMissing may forbid.
+func (r compiledRule) canWrite(destination *Headers, name string) bool {
+	return !r.onlyIfMissing || !destination.has(name)
+}
+
+// alwaysTakesOutOf reports whether the rule removes the headers it selects from the header set,
+// for every request.
+func (r compiledRule) alwaysTakesOutOf(headerSet string) bool {
+	removes := r.source == headerSet && (r.action == ActionDelete || r.action == ActionMove)
+	return removes && len(r.conditions) == 0 && !r.onlyIfMissing
 }
 
 // Empty reports whether there are no rules.
@@ -44,6 +64,11 @@ func (l *List) Uses(headerSet string) bool {
 	for _, rule := range l.rules {
 		if rule.source == headerSet || rule.destination == headerSet {
 			return true
+		}
+		for _, condition := range rule.conditions {
+			if condition.from == headerSet {
+				return true
+			}
 		}
 	}
 	return false
@@ -80,15 +105,21 @@ func (l *List) ApplyInformational(sets HeaderSets, response http.Header) http.He
 
 // applyRule runs one rule. The values are not logged because they can be sensitive.
 func (l *List) applyRule(rule compiledRule, sets HeaderSets) {
+	if !rule.runs(sets) {
+		return
+	}
 	names := rule.apply(sets.byName(rule.source), sets.byName(rule.destination))
 	if len(names) > 0 && l.logger.Enabled(context.Background(), slog.LevelDebug) {
 		l.logger.Debug("applied rule", "rule", rule.label, "action", rule.action, "headers", names, "path", sets.Path)
 	}
 }
 
-// apply runs the rule and returns the names of the headers it selected.
+// apply runs the rule and returns the names of the headers it used.
 func (r compiledRule) apply(source, destination *Headers) []string {
 	if r.action == ActionSet {
+		if !r.canWrite(destination, r.matcher.name) {
+			return nil
+		}
 		r.write(destination, r.matcher.name, []string{r.value})
 		return []string{r.matcher.name}
 	}
@@ -104,7 +135,7 @@ func (r compiledRule) apply(source, destination *Headers) []string {
 			source.set(name, r.convert(source.values[name]))
 		}
 	case ActionCopy, ActionMove:
-		r.transfer(source, destination, names)
+		return r.transfer(source, destination, names)
 	}
 	return names
 }
@@ -126,10 +157,19 @@ func (r compiledRule) convert(values []string) []string {
 	return converted
 }
 
-// transfer copies or moves the named headers.
-func (r compiledRule) transfer(source, destination *Headers, names []string) {
-	var collected []string
+// transfer copies or moves the named headers, and returns the ones it could write.
+func (r compiledRule) transfer(source, destination *Headers, names []string) []string {
+	var transferred, collected []string
 	for _, name := range names {
+		written := r.toHeader
+		if written == "" {
+			written = name
+		}
+		if !r.canWrite(destination, written) {
+			continue
+		}
+		transferred = append(transferred, name)
+
 		values := cloneValues(source.values[name])
 		if r.action == ActionMove {
 			source.remove(name)
@@ -145,6 +185,7 @@ func (r compiledRule) transfer(source, destination *Headers, names []string) {
 	if len(collected) > 0 {
 		r.write(destination, r.toHeader, collected)
 	}
+	return transferred
 }
 
 // write overwrites, adds or joins values, as the rule says.
@@ -181,7 +222,7 @@ func (l *List) removes(writer compiledRule) bool {
 	}
 
 	for _, rule := range l.rules {
-		if !rule.takesOutOf(SetRequest) {
+		if !rule.alwaysTakesOutOf(SetRequest) {
 			continue
 		}
 		if written != "" && rule.matcher.selects(written) {
