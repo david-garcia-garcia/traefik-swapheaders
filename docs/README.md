@@ -27,8 +27,7 @@ Pick the page for what you want to do.
 | Page | What it covers |
 | --- | --- |
 | [Configuration reference](configuration.md) | Every option, every field of a rule, and the errors |
-| [Coming from htransformation](htransformation.md) | The rule that replaces each one of that plugin |
-| [Benchmarks](benchmarks.md) | What the plugin costs in Traefik, with Yaegi v2 and v1 |
+| [Benchmarks](benchmarks.md) | What the plugin costs in Traefik: compiled, and with Yaegi v2 and v1 |
 
 ## Other plugins
 
