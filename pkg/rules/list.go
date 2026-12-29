@@ -132,7 +132,7 @@ func (r compiledRule) apply(source, destination *Headers) []string {
 		}
 	case ActionReplace, ActionCase:
 		for _, name := range names {
-			source.set(name, r.convert(source.values[name]))
+			source.set(name, r.convert(source.get(name)))
 		}
 	case ActionCopy, ActionMove:
 		return r.transfer(source, destination, names)
@@ -170,7 +170,7 @@ func (r compiledRule) transfer(source, destination *Headers, names []string) []s
 		}
 		transferred = append(transferred, name)
 
-		values := cloneValues(source.values[name])
+		values := cloneValues(source.get(name))
 		if r.action == ActionMove {
 			source.remove(name)
 		}
@@ -196,7 +196,7 @@ func (r compiledRule) write(destination *Headers, name string, values []string) 
 	case r.separator == "":
 		destination.add(name, values)
 	default:
-		joined := append(cloneValues(destination.values[name]), values...)
+		joined := append(cloneValues(destination.get(name)), values...)
 		destination.set(name, []string{strings.Join(joined, r.separator)})
 	}
 }

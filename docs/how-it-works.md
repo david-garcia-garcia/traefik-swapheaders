@@ -55,10 +55,18 @@ See the [examples](examples-request.md#host).
 
 ## Which responses have the rules
 
-`onResponse` rules run on every final response that goes through the plugin: any status, an empty body, a middleware after the plugin that rejects the request, and the `502` of Traefik when the service is down. There are two special cases:
+`onResponse` rules run on every final response that goes through the plugin: any status, an empty body, a middleware after the plugin that rejects the request, and the `502` of Traefik when the service is down. There are three special cases:
 
 - **`103 Early Hints`** and other informational responses: rules change and remove the headers of that response, but do not add any, and nothing is logged. The final response gets every rule, with its own headers.
 - **`101 Switching Protocols`**, such as WebSocket: `onResponse` rules do not apply. The headers of that response **do reach the client**.
+- **Trailers**, the headers that a service sends after the body: rules change and remove them, but do not add any, and nothing is logged. Conditions see the headers of the response too.
+
+## Headers that clients send
+
+A client can send any header, with any value. Keep this in mind when a service trusts one:
+
+- **Always set or delete the headers that your services trust.** A rule with `onlyIfMissing`, or with a [condition](configuration.md#conditions) on a request header, leaves the choice to the client. Conditions are not access control.
+- **`X_Tenant` is not `X-Tenant`.** Some servers, such as the ones for PHP or Python (WSGI), give both names to the application as the same one. If yours does, delete both before you set the header: `headerRegex: ^x[-_]tenant$`.
 
 ## Logged values
 

@@ -21,6 +21,7 @@ type Interceptor struct {
 
 	nextHeader     http.Header // copy of the request headers used by the next handler
 	sets           rules.HeaderSets
+	trailerRules   func(http.Header) // applies the response rules to the trailers
 	headersWritten bool
 	hijacked       bool
 }
@@ -60,10 +61,15 @@ func (r *Interceptor) ServeNext(next http.Handler) {
 	}
 	next.ServeHTTP(r, nextReq)
 
+	if r.hijacked {
+		return
+	}
 	// The server sends the headers itself when the handler writes nothing
-	if !r.headersWritten && !r.hijacked {
+	if !r.headersWritten {
 		r.applyResponseRules(http.StatusOK)
 	}
+	// The server sends the trailers after this, and reads them from the same map as the headers
+	r.trailerRules(r.Header())
 }
 
 // applyResponseRules applies the rules to the final response.
@@ -71,6 +77,7 @@ func (r *Interceptor) applyResponseRules(code int) {
 	r.headersWritten = true
 	r.sets.Status = code
 	r.sets.Response = rules.NewHeaders(r.Header())
+	r.trailerRules = r.onResponse.ForTrailers(r.sets)
 	r.onResponse.Apply(r.sets)
 }
 

@@ -1,0 +1,45 @@
+# Used by integration-security.Tests.ps1: ways to avoid the rules.
+http:
+  routers:
+    safe-auth-delete: {rule: "Path(`/safe/auth-delete`)", entryPoints: [web], middlewares: [safe-auth, safe-auth-delete], service: echo@file}
+    safe-auth-missing: {rule: "Path(`/safe/auth-missing`)", entryPoints: [web], middlewares: [safe-auth, safe-auth-missing], service: echo@file}
+    safe-auth-other: {rule: "Path(`/safe/auth-other`)", entryPoints: [web], middlewares: [safe-auth, safe-set], service: echo@file}
+    safe-trailers: {rule: "Path(`/safe/trailers`)", entryPoints: [web], middlewares: [safe-trailers], service: echo@file}
+    safe-set: {rule: "Path(`/safe/set`)", entryPoints: [web], middlewares: [safe-set], service: echo@file}
+    safe-underscore: {rule: "Path(`/safe/underscore`)", entryPoints: [web], middlewares: [safe-underscore], service: echo@file}
+
+  middlewares:
+    # User test, password test. Traefik writes headerField with this case, which is not the canonical one
+    safe-auth:
+      basicAuth:
+        users: ["test:{SHA}qUqP5cyxm6YcTAhz05Hph5gvu9M="]
+        headerField: X-WebAuth-User
+    safe-auth-delete:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: delete, target: request, header: X-WebAuth-User}
+    safe-auth-missing:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: set, target: request, header: X-WebAuth-User, value: nobody, onlyIfMissing: true}
+    safe-trailers:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: delete, target: request, header: X-App-User}
+          onResponse:
+            - {action: move, from: response, to: request, header: X-App-User}
+            - {action: replace, target: response, header: X-Token, pattern: secret, replacement: "***"}
+            - {action: set, target: response, header: X-Added, value: "1"}
+    safe-set:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: set, target: request, header: X-Tenant, value: trusted}
+    safe-underscore:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: delete, target: request, headerRegex: "^x[-_]tenant$"}

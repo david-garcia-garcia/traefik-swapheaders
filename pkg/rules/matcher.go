@@ -49,7 +49,7 @@ func (m matcher) names(headers *Headers) []string {
 	}
 
 	var names []string
-	for name := range headers.values {
+	for _, name := range headers.names() {
 		if m.selects(name) {
 			names = append(names, name)
 		}
