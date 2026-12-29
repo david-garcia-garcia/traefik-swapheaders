@@ -26,7 +26,7 @@ func newTestProxy(t *testing.T, backend http.HandlerFunc) *httptest.Server {
 		t.Fatal(err)
 	}
 
-	plugin, err := New(context.Background(), httputil.NewSingleHostReverseProxy(target), &Config{ResponseHeaderToRequestRegex: testHeaderRegex}, pluginName)
+	plugin, err := New(context.Background(), httputil.NewSingleHostReverseProxy(target), newLoggingConfig(testHeaderRegex), pluginName)
 	if err != nil {
 		t.Fatal(err)
 	}

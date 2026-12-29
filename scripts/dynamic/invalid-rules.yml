@@ -1,0 +1,67 @@
+# Invalid rules used by integration-rules.Tests.ps1. Traefik must not enable any of these routers.
+http:
+  routers:
+    invalid-unknown-action: {rule: "Path(`/invalid/unknown-action`)", entryPoints: [web], middlewares: [invalid-unknown-action], service: echo@file}
+    invalid-misspelled-field: {rule: "Path(`/invalid/misspelled-field`)", entryPoints: [web], middlewares: [invalid-misspelled-field], service: echo@file}
+    invalid-missing-field: {rule: "Path(`/invalid/missing-field`)", entryPoints: [web], middlewares: [invalid-missing-field], service: echo@file}
+    invalid-unused-field: {rule: "Path(`/invalid/unused-field`)", entryPoints: [web], middlewares: [invalid-unused-field], service: echo@file}
+    invalid-two-matchers: {rule: "Path(`/invalid/two-matchers`)", entryPoints: [web], middlewares: [invalid-two-matchers], service: echo@file}
+    invalid-invalid-regex: {rule: "Path(`/invalid/invalid-regex`)", entryPoints: [web], middlewares: [invalid-invalid-regex], service: echo@file}
+    invalid-response-too-early: {rule: "Path(`/invalid/response-too-early`)", entryPoints: [web], middlewares: [invalid-response-too-early], service: echo@file}
+    invalid-read-only-set: {rule: "Path(`/invalid/read-only-set`)", entryPoints: [web], middlewares: [invalid-read-only-set], service: echo@file}
+    invalid-late-host: {rule: "Path(`/invalid/late-host`)", entryPoints: [web], middlewares: [invalid-late-host], service: echo@file}
+    invalid-unknown-option: {rule: "Path(`/invalid/unknown-option`)", entryPoints: [web], middlewares: [invalid-unknown-option], service: echo@file}
+    invalid-set-by-regex: {rule: "Path(`/invalid/set-by-regex`)", entryPoints: [web], middlewares: [invalid-set-by-regex], service: echo@file}
+    invalid-invalid-pattern: {rule: "Path(`/invalid/invalid-pattern`)", entryPoints: [web], middlewares: [invalid-invalid-pattern], service: echo@file}
+    invalid-unknown-set: {rule: "Path(`/invalid/unknown-set`)", entryPoints: [web], middlewares: [invalid-unknown-set], service: echo@file}
+    invalid-same-place: {rule: "Path(`/invalid/same-place`)", entryPoints: [web], middlewares: [invalid-same-place], service: echo@file}
+    invalid-separator-alone: {rule: "Path(`/invalid/separator-alone`)", entryPoints: [web], middlewares: [invalid-separator-alone], service: echo@file}
+    invalid-unknown-case: {rule: "Path(`/invalid/unknown-case`)", entryPoints: [web], middlewares: [invalid-unknown-case], service: echo@file}
+    invalid-line-break: {rule: "Path(`/invalid/line-break`)", entryPoints: [web], middlewares: [invalid-line-break], service: echo@file}
+    invalid-response-host: {rule: "Path(`/invalid/response-host`)", entryPoints: [web], middlewares: [invalid-response-host], service: echo@file}
+    invalid-two-hosts: {rule: "Path(`/invalid/two-hosts`)", entryPoints: [web], middlewares: [invalid-two-hosts], service: echo@file}
+    invalid-second-rule: {rule: "Path(`/invalid/second-rule`)", entryPoints: [web], middlewares: [invalid-second-rule], service: echo@file}
+    invalid-unknown-group: {rule: "Path(`/invalid/unknown-group`)", entryPoints: [web], middlewares: [invalid-unknown-group], service: echo@file}
+    invalid-dollar-sign: {rule: "Path(`/invalid/dollar-sign`)", entryPoints: [web], middlewares: [invalid-dollar-sign], service: echo@file}
+    invalid-missing-append: {rule: "Path(`/invalid/missing-append`)", entryPoints: [web], middlewares: [invalid-missing-append], service: echo@file}
+    invalid-when-unknown-from: {rule: "Path(`/invalid/when-unknown-from`)", entryPoints: [web], middlewares: [invalid-when-unknown-from], service: echo@file}
+    invalid-when-unknown-field: {rule: "Path(`/invalid/when-unknown-field`)", entryPoints: [web], middlewares: [invalid-when-unknown-field], service: echo@file}
+    invalid-when-without-from: {rule: "Path(`/invalid/when-without-from`)", entryPoints: [web], middlewares: [invalid-when-without-from], service: echo@file}
+    invalid-when-without-header: {rule: "Path(`/invalid/when-without-header`)", entryPoints: [web], middlewares: [invalid-when-without-header], service: echo@file}
+    invalid-when-early-status: {rule: "Path(`/invalid/when-early-status`)", entryPoints: [web], middlewares: [invalid-when-early-status], service: echo@file}
+    invalid-status-with-header: {rule: "Path(`/invalid/status-with-header`)", entryPoints: [web], middlewares: [invalid-status-with-header], service: echo@file}
+    invalid-status-without-pattern: {rule: "Path(`/invalid/status-without-pattern`)", entryPoints: [web], middlewares: [invalid-status-without-pattern], service: echo@file}
+    invalid-value-from: {rule: "Path(`/invalid/value-from`)", entryPoints: [web], middlewares: [invalid-value-from], service: echo@file}
+  middlewares:
+    invalid-unknown-action: {plugin: {swapheaders: {onRequest: [{action: remove, target: request, header: A}]}}}
+    invalid-misspelled-field: {plugin: {swapheaders: {onRequest: [{action: delete, tarjet: request, header: A}]}}}
+    invalid-missing-field: {plugin: {swapheaders: {onRequest: [{action: set, target: request, header: A}]}}}
+    invalid-unused-field: {plugin: {swapheaders: {onRequest: [{action: delete, target: request, header: A, value: b}]}}}
+    invalid-two-matchers: {plugin: {swapheaders: {onRequest: [{action: delete, target: request, header: A, headerRegex: a}]}}}
+    invalid-invalid-regex: {plugin: {swapheaders: {onRequest: [{action: delete, target: request, headerRegex: "("}]}}}
+    invalid-response-too-early: {plugin: {swapheaders: {onRequest: [{action: set, target: response, header: A, value: b}]}}}
+    invalid-read-only-set: {plugin: {swapheaders: {onRequest: [{action: delete, target: originalRequest, header: A}]}}}
+    invalid-late-host: {plugin: {swapheaders: {onResponse: [{action: set, target: request, header: Host, value: b}]}}}
+    invalid-set-by-regex: {plugin: {swapheaders: {onRequest: [{action: set, target: request, headerRegex: a, value: b}]}}}
+    invalid-invalid-pattern: {plugin: {swapheaders: {onRequest: [{action: replace, target: request, header: A, pattern: "("}]}}}
+    invalid-unknown-set: {plugin: {swapheaders: {onRequest: [{action: delete, target: client, header: A}]}}}
+    invalid-same-place: {plugin: {swapheaders: {onRequest: [{action: copy, from: request, to: request, header: A}]}}}
+    invalid-separator-alone: {plugin: {swapheaders: {onRequest: [{action: set, target: request, header: A, value: b, separator: ","}]}}}
+    invalid-unknown-case: {plugin: {swapheaders: {onRequest: [{action: case, target: request, header: A, value: title}]}}}
+    invalid-line-break: {plugin: {swapheaders: {onRequest: [{action: set, target: request, header: A, value: "b\nC: d"}]}}}
+    invalid-response-host: {plugin: {swapheaders: {onResponse: [{action: delete, target: response, header: Host}]}}}
+    invalid-two-hosts: {plugin: {swapheaders: {onRequest: [{action: set, target: request, header: Host, value: b, append: true}]}}}
+    invalid-second-rule: {plugin: {swapheaders: {onRequest: [{action: delete, target: request, header: A}, {action: delete, target: request}]}}}
+    invalid-unknown-group: {plugin: {swapheaders: {onRequest: [{action: replace, target: request, header: A, pattern: '^v(\d)$', replacement: $1abc}]}}}
+    invalid-dollar-sign: {plugin: {swapheaders: {onRequest: [{action: replace, target: request, header: A, pattern: free, replacement: $5}]}}}
+    invalid-missing-append: {plugin: {swapheaders: {onRequest: [{action: set, target: request, header: A, value: b, append: true, onlyIfMissing: true}]}}}
+    invalid-when-unknown-from: {plugin: {swapheaders: {onResponse: [{action: delete, target: response, header: A, when: [{from: path, pattern: a}]}]}}}
+    invalid-when-unknown-field: {plugin: {swapheaders: {onResponse: [{action: delete, target: response, header: A, when: [{from: status, value: 5}]}]}}}
+    invalid-when-without-from: {plugin: {swapheaders: {onResponse: [{action: delete, target: response, header: A, when: [{header: B}]}]}}}
+    invalid-when-without-header: {plugin: {swapheaders: {onResponse: [{action: delete, target: response, header: A, when: [{from: status, pattern: "^5"}, {from: response}]}]}}}
+    invalid-when-early-status: {plugin: {swapheaders: {onRequest: [{action: delete, target: request, header: A, when: [{from: status, pattern: "^5"}]}]}}}
+    invalid-status-with-header: {plugin: {swapheaders: {onResponse: [{action: delete, target: response, header: A, when: [{from: status, header: B, pattern: "^5"}]}]}}}
+    invalid-status-without-pattern: {plugin: {swapheaders: {onResponse: [{action: delete, target: response, header: A, when: [{from: status}]}]}}}
+    invalid-value-from: {plugin: {swapheaders: {onRequest: [{action: set, target: request, header: A, valueFrom: path}]}}}
+    # An option of the first versions. Ignoring it would send the headers to the client
+    invalid-unknown-option: {plugin: {swapheaders: {responseHeaderToRequestRegex: "^x-app-"}}}

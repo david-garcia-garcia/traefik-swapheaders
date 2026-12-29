@@ -36,3 +36,10 @@ apm.yml
 apm.lock.yaml
 .agents/
 .cursor/
+
+# Documentation site
+docs-site/.build/
+docs-site/.site/
+docs-site/__pycache__/
+benchmarks/middlewares.yml
+benchmarks/__pycache__/

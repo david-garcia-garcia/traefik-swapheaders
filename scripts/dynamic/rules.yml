@@ -1,0 +1,218 @@
+# Header rules used by integration-rules.Tests.ps1. Each middleware has a router on /rules/<name>.
+http:
+  routers:
+    rules-set: {rule: "PathPrefix(`/rules/set`)", entryPoints: [web], middlewares: [rules-set], service: echo}
+    rules-delete: {rule: "PathPrefix(`/rules/delete`)", entryPoints: [web], middlewares: [rules-delete], service: echo}
+    rules-replace: {rule: "PathPrefix(`/rules/replace`)", entryPoints: [web], middlewares: [rules-replace], service: echo}
+    rules-case: {rule: "PathPrefix(`/rules/case`)", entryPoints: [web], middlewares: [rules-case], service: echo}
+    rules-transfer: {rule: "PathPrefix(`/rules/transfer`)", entryPoints: [web], middlewares: [rules-transfer], service: echo}
+    rules-order: {rule: "PathPrefix(`/rules/order`)", entryPoints: [web], middlewares: [rules-order], service: echo}
+    rules-sets: {rule: "PathPrefix(`/rules/sets`)", entryPoints: [web], middlewares: [rules-sets], service: echo}
+    rules-original: {rule: "PathPrefix(`/rules/original`)", entryPoints: [web], middlewares: [rules-original], service: echo}
+    rules-log-app: {rule: "PathPrefix(`/rules/log-app`)", entryPoints: [web], middlewares: [rules-log-app], service: echo}
+    rules-log-forgeable: {rule: "PathPrefix(`/rules/log-forgeable`)", entryPoints: [web], middlewares: [rules-log-forgeable], service: echo}
+    rules-early-hints: {rule: "PathPrefix(`/rules/early-hints`)", entryPoints: [web], middlewares: [rules-early-hints], service: echo}
+    rules-host-set: {rule: "PathPrefix(`/rules/host-set`)", entryPoints: [web], middlewares: [rules-host-set], service: echo}
+    rules-host-delete: {rule: "PathPrefix(`/rules/host-delete`)", entryPoints: [web], middlewares: [rules-host-delete], service: echo}
+    rules-host-replace: {rule: "PathPrefix(`/rules/host-replace`)", entryPoints: [web], middlewares: [rules-host-replace], service: echo}
+    rules-host-case: {rule: "PathPrefix(`/rules/host-case`)", entryPoints: [web], middlewares: [rules-host-case], service: echo}
+    rules-host-copy: {rule: "PathPrefix(`/rules/host-copy`)", entryPoints: [web], middlewares: [rules-host-copy], service: echo}
+    rules-host-regex: {rule: "PathPrefix(`/rules/host-regex`)", entryPoints: [web], middlewares: [rules-host-regex], service: echo}
+    rules-id: {rule: "PathPrefix(`/rules/id`)", entryPoints: [web], middlewares: [rules-id], service: echo}
+
+    # The plugin together with other middlewares
+    rules-inner: {rule: "PathPrefix(`/rules/inner`)", entryPoints: [web], middlewares: [rules-inner, other-headers], service: echo}
+    rules-outer: {rule: "PathPrefix(`/rules/outer`)", entryPoints: [web], middlewares: [other-headers, rules-inner], service: echo}
+    rules-twice: {rule: "PathPrefix(`/rules/twice`)", entryPoints: [web], middlewares: [rules-twice-first, rules-twice-second], service: echo}
+    rules-compress: {rule: "PathPrefix(`/rules/compress`)", entryPoints: [web], middlewares: [compress, rules-id], service: echo}
+    rules-inner-compress: {rule: "PathPrefix(`/rules/inner-compress`)", entryPoints: [web], middlewares: [rules-id, compress], service: echo}
+    rules-mirror: {rule: "PathPrefix(`/rules/mirror`)", entryPoints: [web], middlewares: [rules-id, compress], service: echo-mirrored}
+    rules-denied: {rule: "PathPrefix(`/rules/denied`)", entryPoints: [web], middlewares: [rules-sets, deny], service: echo}
+    rules-down: {rule: "PathPrefix(`/rules/down`)", entryPoints: [web], middlewares: [rules-sets], service: down}
+
+  middlewares:
+    rules-set:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: set, target: request, header: X-New, value: created}
+            - {action: set, target: request, header: x-overwritten, value: rule}
+            - {action: set, target: request, header: X-Appended, value: rule, append: true}
+            - {action: set, target: request, header: X-Joined, value: rule, append: true, separator: ", "}
+          onResponse:
+            - {action: set, target: response, header: X-New, value: created}
+            - {action: set, target: response, header: x-overwritten, value: rule}
+            - {action: set, target: response, header: X-Appended, value: rule, append: true}
+            - {action: set, target: response, header: X-Joined, value: rule, append: true, separator: ", "}
+    rules-delete:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: delete, target: request, header: x-SECRET}
+            - {action: delete, target: request, headerRegex: "^X-INTERNAL-"}
+          onResponse:
+            - {action: delete, target: response, header: x-SECRET}
+            - {action: delete, target: response, headerRegex: "^X-INTERNAL-"}
+    rules-replace:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: replace, target: request, header: X-Pair, pattern: 'X-(\d+)-(\w+)', replacement: "Y-$2-${1}"}
+            - {action: replace, target: request, headerRegex: "^x-list-", pattern: "secret=[^;]*;?"}
+          onResponse:
+            - {action: replace, target: response, header: X-Pair, pattern: 'X-(\d+)-(\w+)', replacement: "Y-$2-${1}"}
+            - {action: replace, target: response, headerRegex: "^x-list-", pattern: "secret=[^;]*;?"}
+    rules-case:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: case, target: request, header: X-Tenant, value: lower}
+            - {action: case, target: request, headerRegex: "^x-code-", value: upper}
+          onResponse:
+            - {action: case, target: response, header: X-Tenant, value: lower}
+            - {action: case, target: response, headerRegex: "^x-code-", value: upper}
+    rules-transfer:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: move, from: request, to: request, header: X-Old, toHeader: X-Renamed}
+            - {action: copy, from: request, to: request, header: X-Source, toHeader: X-Copied}
+            - {action: move, from: request, to: request, headerRegex: "^x-part-", toHeader: X-Collected}
+            - {action: copy, from: request, to: request, header: X-Source, toHeader: X-Joined, append: true, separator: "|"}
+            - {action: copy, from: request, to: request, header: X-Missing, toHeader: X-Kept}
+          onResponse:
+            - {action: move, from: response, to: response, header: X-Old, toHeader: X-Renamed}
+            - {action: copy, from: response, to: response, header: X-Source, toHeader: X-Copied}
+            - {action: move, from: response, to: response, headerRegex: "^x-part-", toHeader: X-Collected}
+            - {action: copy, from: response, to: response, header: X-Source, toHeader: X-Joined, append: true, separator: "|"}
+            - {action: copy, from: response, to: response, header: X-Missing, toHeader: X-Kept}
+    rules-order:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: set, target: request, header: X-Step, value: one}
+            - {action: delete, target: request, header: X-Step}
+            - {action: set, target: request, header: X-Step, value: two}
+            - {action: case, target: request, header: X-Step, value: upper}
+            - {action: replace, target: request, header: X-Step, pattern: TWO, replacement: three}
+          onResponse:
+            - {action: copy, from: response, to: response, header: X-Step, toHeader: X-Before}
+            - {action: delete, target: response, header: X-Step}
+            - {action: copy, from: response, to: response, header: X-Step, toHeader: X-After}
+    rules-sets:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: set, target: request, header: X-Early, value: "1"}
+          onResponse:
+            - {action: set, target: request, header: X-Late, value: "1"}
+            - {action: set, target: response, header: X-Client, value: "1"}
+            - {action: copy, from: response, to: request, header: X-Copied-To-Log}
+            - {action: move, from: response, to: request, header: X-Moved-To-Log}
+            - {action: copy, from: request, to: response, header: X-Copied-To-Client}
+            - {action: delete, target: request, header: X-Unlogged}
+    rules-original:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: delete, target: request, header: X-Request-Id}
+            - {action: set, target: request, header: X-Changed, value: rule}
+            - {action: copy, from: originalRequest, to: request, header: X-Changed, toHeader: X-Changed-Before}
+          onResponse:
+            - {action: copy, from: originalRequest, to: response, header: X-Request-Id}
+            - {action: copy, from: request, to: response, header: X-Request-Id, toHeader: X-From-Request}
+            - {action: copy, from: originalRequest, to: response, header: X-Changed}
+            - {action: copy, from: originalRequest, to: request, header: X-Request-Id}
+            - {action: copy, from: originalRequest, to: response, header: Host, toHeader: X-Host}
+    rules-log-app:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: delete, target: request, headerRegex: "^x-app-"}
+          onResponse:
+            - {action: move, from: response, to: request, headerRegex: "^x-app-"}
+    rules-log-forgeable:
+      plugin:
+        swapheaders:
+          onResponse:
+            - {action: move, from: response, to: request, headerRegex: "^x-app-"}
+    rules-early-hints:
+      plugin:
+        swapheaders:
+          onResponse:
+            - {action: delete, target: response, header: X-Secret}
+            - {action: move, from: response, to: request, header: X-App-User}
+            - {action: set, target: response, header: X-Added, value: "1"}
+            - {action: replace, target: response, headerRegex: "^x-token", pattern: secret, replacement: "***"}
+            - {action: copy, from: response, to: request, headerRegex: "^x-token", append: true}
+    rules-host-set:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: set, target: request, header: host, value: new.example}
+          onResponse:
+            - {action: copy, from: request, to: response, header: Host, toHeader: X-Host}
+    rules-host-delete:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: delete, target: request, header: Host}
+    rules-host-replace:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: replace, target: request, header: Host, pattern: "^client", replacement: backend}
+    rules-host-case:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: case, target: request, header: Host, value: upper}
+    rules-host-copy:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: copy, from: request, to: request, header: Host, toHeader: X-Client-Host}
+            - {action: copy, from: request, to: request, header: X-Tenant-Host, toHeader: Host}
+    rules-host-regex:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: delete, target: request, headerRegex: ".*"}
+    rules-id:
+      plugin:
+        swapheaders:
+          onRequest:
+            - {action: move, from: request, to: request, header: X-Id, toHeader: X-Backend-Id}
+          onResponse:
+            - {action: copy, from: originalRequest, to: response, header: X-Id}
+            - {action: move, from: response, to: request, header: X-App-Id}
+
+    rules-inner:
+      plugin:
+        swapheaders:
+          onResponse:
+            - {action: copy, from: request, to: response, header: X-Other-Request, toHeader: X-Seen-Request}
+            - {action: copy, from: originalRequest, to: response, header: X-Other-Request, toHeader: X-Seen-Original}
+            - {action: copy, from: response, to: response, header: X-Other-Response, toHeader: X-Seen-Response}
+            - {action: set, target: request, header: X-Other-Request, value: rule, append: true}
+    rules-twice-first:
+      plugin:
+        swapheaders:
+          onRequest: [{action: set, target: request, header: X-Chain, value: first, append: true, separator: ","}]
+          onResponse: [{action: set, target: response, header: X-Chain, value: first, append: true, separator: ","}]
+    rules-twice-second:
+      plugin:
+        swapheaders:
+          onRequest: [{action: set, target: request, header: X-Chain, value: second, append: true, separator: ","}]
+          onResponse: [{action: set, target: response, header: X-Chain, value: second, append: true, separator: ","}]
+    other-headers:
+      headers:
+        customRequestHeaders: {X-Other-Request: other}
+        customResponseHeaders: {X-Other-Response: other}
+    compress: {compress: {minResponseBodyBytes: 1}}
+    deny: {ipAllowList: {sourceRange: [192.0.2.1/32]}}
+
+  services:
+    echo: {loadBalancer: {servers: [{url: "http://response-header-test-service:8082"}]}}
+    echo-mirrored: {mirroring: {service: echo, mirrors: [{name: mirror, percent: 100}]}}
+    down: {loadBalancer: {servers: [{url: "http://response-header-test-service:9999"}]}}

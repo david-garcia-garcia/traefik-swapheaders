@@ -4,50 +4,40 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"regexp"
-
-	"log/slog"
 
 	"github.com/david-garcia-garcia/traefik-swapheaders/pkg/interceptor"
 	"github.com/david-garcia-garcia/traefik-swapheaders/pkg/logger"
+	"github.com/david-garcia-garcia/traefik-swapheaders/pkg/rules"
 )
 
 // Config defines the plugin configuration.
 type Config struct {
-	// ResponseHeaderToRequestRegex is a regular expression to match response header names
-	// that should be moved from response to request headers.
-	// Headers matching this regex will:
-	// 1. Be moved to request headers (so they appear in access logs)
-	// 2. Be removed from the response (so they're not sent to clients)
-	ResponseHeaderToRequestRegex string `json:"responseHeaderToRequestRegex,omitempty"`
-
-	// RemoveMatchingRequestHeaders removes the incoming request headers whose name matches
-	// ResponseHeaderToRequestRegex before calling the next handler, even if the response
-	// ends up without any matching header. Otherwise clients could forge the values that
-	// appear in the access logs. Enabled by default.
-	RemoveMatchingRequestHeaders bool `json:"removeMatchingRequestHeaders,omitempty"`
+	// OnRequest are the rules that run, in order, before the next handler is called.
+	OnRequest []rules.Rule `json:"onRequest,omitempty"`
+	// OnResponse are the rules that run, in order, before the response headers are sent.
+	OnResponse []rules.Rule `json:"onResponse,omitempty"`
 
 	// Logging configuration
 	LogLevel  string `json:"logLevel,omitempty"`  // Log level: "debug", "info", "warn", "error"
 	LogFormat string `json:"logFormat,omitempty"` // Log format: "json" or "text"
+
+	// Unknown receives the options that do not exist, which Traefik would otherwise ignore.
+	Unknown map[string]interface{} `json:"-" mapstructure:",remain"`
 }
 
 // CreateConfig creates the default plugin configuration.
 func CreateConfig() *Config {
 	return &Config{
-		RemoveMatchingRequestHeaders: true,
-		LogLevel:                     "info",
-		LogFormat:                    "text",
+		LogLevel:  "info",
+		LogFormat: "text",
 	}
 }
 
 // Plugin is the main plugin struct.
 type Plugin struct {
-	next                http.Handler
-	name                string
-	responseHeaderRegex *regexp.Regexp
-	logger              *slog.Logger
-	config              *Config
+	next       http.Handler
+	onRequest  *rules.List
+	onResponse *rules.List
 }
 
 // New creates a new plugin instance.
@@ -60,58 +50,36 @@ func New(ctx context.Context, next http.Handler, cfg *Config, name string) (http
 		return nil, fmt.Errorf("%s: no config provided", name)
 	}
 
-	// Create logger
+	if len(cfg.Unknown) > 0 {
+		return nil, fmt.Errorf("%s: unknown options: %s", name, rules.UnknownNames(cfg.Unknown))
+	}
+
 	log := logger.CreateLogger(ctx, name, cfg.LogLevel, cfg.LogFormat)
 
-	// Compile response header regex if provided
-	// Use case-insensitive flag to avoid ToLower() calls per request
-	var responseHeaderRegex *regexp.Regexp
-	if cfg.ResponseHeaderToRequestRegex != "" {
-		var err error
-		responseHeaderRegex, err = regexp.Compile("(?i)" + cfg.ResponseHeaderToRequestRegex)
-		if err != nil {
-			return nil, fmt.Errorf("%s: invalid responseHeaderToRequestRegex pattern %q: %w", name, cfg.ResponseHeaderToRequestRegex, err)
-		}
-		log.Debug("compiled responseHeaderToRequestRegex", "pattern", cfg.ResponseHeaderToRequestRegex)
-	} else {
-		log.Warn("responseHeaderToRequestRegex not configured - plugin will not intercept any headers")
+	onRequest, err := rules.Compile(rules.OnRequest, cfg.OnRequest, log)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	onResponse, err := rules.Compile(rules.OnResponse, cfg.OnResponse, log)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 
-	plugin := &Plugin{
-		next:                next,
-		name:                name,
-		responseHeaderRegex: responseHeaderRegex,
-		logger:              log,
-		config:              cfg,
+	for _, rule := range rules.ForgeableRules(onRequest, onResponse) {
+		log.Warn("clients may forge the logged value - add an onRequest rule that deletes the same header from the request", "rule", rule)
+	}
+	if onRequest.Empty() && onResponse.Empty() {
+		log.Warn("no rules configured - plugin will not change any headers")
 	}
 
-	return plugin, nil
+	return &Plugin{next: next, onRequest: onRequest, onResponse: onResponse}, nil
 }
 
 // ServeHTTP implements the http.Handler interface.
 func (p *Plugin) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
-	// If response header interception is configured, wrap the response writer
-	if p.responseHeaderRegex != nil {
-		headerInterceptor := interceptor.NewResponseHeaderInterceptor(rw, req, p.responseHeaderRegex, p.logger)
-		// Before ServeNext, which copies the headers for the next handler
-		if p.config.RemoveMatchingRequestHeaders {
-			p.removeMatchingRequestHeaders(req)
-		}
-		headerInterceptor.ServeNext(p.next)
-	} else {
+	if p.onRequest.Empty() && p.onResponse.Empty() {
 		p.next.ServeHTTP(rw, req)
+		return
 	}
-}
-
-// removeMatchingRequestHeaders deletes the headers sent by the client that match the regex.
-// Values are not logged because they are not trusted.
-func (p *Plugin) removeMatchingRequestHeaders(req *http.Request) {
-	for headerName := range req.Header {
-		if p.responseHeaderRegex.MatchString(headerName) {
-			delete(req.Header, headerName)
-			p.logger.Debug("removed matching header from incoming request",
-				"header", headerName,
-				"path", req.URL.Path)
-		}
-	}
+	interceptor.New(rw, req, p.onRequest, p.onResponse).ServeNext(p.next)
 }

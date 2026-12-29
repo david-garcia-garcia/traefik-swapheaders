@@ -1,0 +1,47 @@
+{
+  "issueKey": "2026-12-29-header-rules",
+  "jobName": "2026-12-29-header-rules",
+  "startedAt": "2026-12-29T16:09:07.663Z",
+  "phases": {
+    "prepare": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-29T16:32:29.174Z"
+    },
+    "explore": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-29T16:32:29.357Z"
+    },
+    "propose": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-29T16:32:29.529Z"
+    },
+    "implement": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-29T16:32:29.700Z"
+    },
+    "codereview": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-29T16:32:29.874Z"
+    },
+    "devdocsimpact": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-29T16:32:30.041Z"
+    },
+    "archive": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-29T16:32:30.207Z"
+    },
+    "pullrequest": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-29T16:32:30.376Z"
+    }
+  }
+}

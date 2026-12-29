@@ -1,7 +1,9 @@
 BeforeAll {
     # Test configuration
-    $script:BaseUrl = "http://localhost:8000"
-    $script:TraefikApiUrl = "http://localhost:8080"
+    $httpPort = $env:TEST_HTTP_PORT ? $env:TEST_HTTP_PORT : 8000
+    $apiPort = $env:TEST_API_PORT ? $env:TEST_API_PORT : 8080
+    $script:BaseUrl = "http://localhost:$httpPort"
+    $script:TraefikApiUrl = "http://localhost:$apiPort"
     
     # Helper function to make HTTP requests with proper error handling
     function Invoke-TestRequest {
@@ -183,7 +185,7 @@ Describe "Traefik SwapHeaders Plugin Integration Tests" {
             $logEntry.'request_X-Metrics-RequestId' | Should -BeNullOrEmpty
         }
         
-        It "Should keep request headers when removeMatchingRequestHeaders is false" {
+        It "Should keep request headers without the delete rule" {
             $result = Invoke-TestRequest -Uri "$script:BaseUrl/keep/silent" -Headers $script:ForgedHeaders
             $result.StatusCode | Should -Be 200
             ($result.Content | ConvertFrom-Json).receivedMetrics | Should -Be "forged"

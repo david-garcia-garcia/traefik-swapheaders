@@ -1,0 +1,26 @@
+# The TOML example of docs/examples-setup.md
+[http.routers.format-toml]
+  rule = "Path(`/examples/format-toml`)"
+  entryPoints = ["web"]
+  middlewares = ["format-toml"]
+  service = "echo"
+
+[[http.middlewares.format-toml.plugin.swapheaders.onRequest]]
+  action = 'replace'
+  target = 'request'
+  header = 'X-Version'
+  pattern = '^v(\d+)$'
+  replacement = '${1}'
+
+[[http.middlewares.format-toml.plugin.swapheaders.onRequest]]
+  action = 'set'
+  target = 'request'
+  header = 'X-Version'
+  value = 'stable'
+  append = true
+  separator = '-'
+
+[[http.middlewares.format-toml.plugin.swapheaders.onResponse]]
+  action = 'delete'
+  target = 'response'
+  header = 'Server'

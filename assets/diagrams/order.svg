@@ -1,0 +1,127 @@
+<svg class="ord" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 340" width="1120" height="340" role="img" aria-labelledby="ord-t ord-d" data-scenes="[{&quot;label&quot;:&quot;Request&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;The request goes through the list in its order. The rules see what the first middleware added, and not what the last one will add.&quot;},{&quot;label&quot;:&quot;Response&quot;,&quot;at&quot;:7.69,&quot;caption&quot;:&quot;The response comes back in the opposite order. The rules can change what the last middleware added, and not what the first one will add.&quot;}]">
+<title id="ord-t">What the rules see, depending on the order of the middlewares</title>
+<desc id="ord-d">The request goes through the list in its order. The rules see what the first middleware added, and not what the last one will add. The response comes back in the opposite order. The rules can change what the last middleware added, and not what the first one will add.</desc>
+<style>
+.ord{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#0f172a;--a-muted:#56637a;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4338ca;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#2563eb;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.ord{--a-bg:#111a22;--a-frame:#17232d;--a-border:#334656;--a-node:#1f2e3a;--a-text:#e6f1f5;--a-muted:#a3b4c2;--a-edge:#678093;--a-on:#0c141a;--a-main:#a5b4fc;--a-plugin:#1e1f45;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#93c5fd}}
+[data-md-color-scheme=default] .ord{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#0f172a;--a-muted:#56637a;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4338ca;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#2563eb}
+[data-md-color-scheme=slate] .ord{--a-bg:#111a22;--a-frame:#17232d;--a-border:#334656;--a-node:#1f2e3a;--a-text:#e6f1f5;--a-muted:#a3b4c2;--a-edge:#678093;--a-on:#0c141a;--a-main:#a5b4fc;--a-plugin:#1e1f45;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#93c5fd}
+.ord-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.ord-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.ord-frame.ord-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.ord-title{fill:var(--a-muted);font-size:13px;font-weight:600}.ord-title.ord-plugin{fill:var(--a-main)}
+.ord-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.ord-node.ord-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.ord-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.ord-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.ord-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.ord-edge.ord-call{stroke-dasharray:5 4}
+.ord-edge.ord-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.ord-label{fill:var(--a-muted);font-size:12.5px}
+.ord-label.ord-log{fill:var(--a-log);font-weight:600}
+.ord-head-edge{fill:var(--a-edge)}.ord-head-log{fill:var(--a-log)}
+.ord-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.ord-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.ord-glow{fill-opacity:.13;stroke-width:3}.ord-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.ord-glow.ord-ok,.ord-dot.ord-ok{fill:var(--a-ok)}.ord-glow.ord-ok,.ord-trail.ord-ok{stroke:var(--a-ok)}
+.ord-glow.ord-bad,.ord-dot.ord-bad{fill:var(--a-bad)}.ord-glow.ord-bad,.ord-trail.ord-bad{stroke:var(--a-bad)}
+.ord-glow.ord-log,.ord-dot.ord-log{fill:var(--a-log)}.ord-glow.ord-log,.ord-trail.ord-log{stroke:var(--a-log)}
+.ord-glow.ord-info,.ord-dot.ord-info{fill:var(--a-info)}.ord-glow.ord-info,.ord-trail.ord-info{stroke:var(--a-info)}
+.ord-anim{opacity:0;animation:15.67s linear infinite}.ord-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.ord .ord-anim{animation:none}.ord-still{opacity:1}}
+.ord .ord-0{animation-name:ord-0}@keyframes ord-0{0%{opacity:0}3.128%{opacity:0}3.191%{opacity:1;transform:translate(140px,135px)}5.426%{opacity:1;transform:translate(225px,135px)}5.489%{opacity:0}100%{opacity:0}}
+.ord .ord-1{animation-name:ord-1}@keyframes ord-1{0%{opacity:0}3.128%{opacity:0}3.191%{opacity:0.5;stroke-dashoffset:42}6.543%{opacity:0.5;stroke-dashoffset:-85}6.606%{opacity:0}100%{opacity:0}}
+.ord .ord-2{animation-name:ord-2}@keyframes ord-2{0%{opacity:0}7.915%{opacity:0}7.979%{opacity:1;transform:translate(405px,135px)}10.213%{opacity:1;transform:translate(470px,135px)}10.277%{opacity:0}100%{opacity:0}}
+.ord .ord-3{animation-name:ord-3}@keyframes ord-3{0%{opacity:0}7.915%{opacity:0}7.979%{opacity:0.5;stroke-dashoffset:32}11.33%{opacity:0.5;stroke-dashoffset:-65}11.394%{opacity:0}100%{opacity:0}}
+.ord .ord-4{animation-name:ord-4}@keyframes ord-4{0%{opacity:0}12.702%{opacity:0}12.766%{opacity:1;transform:translate(650px,135px)}15%{opacity:1;transform:translate(715px,135px)}15.064%{opacity:0}100%{opacity:0}}
+.ord .ord-5{animation-name:ord-5}@keyframes ord-5{0%{opacity:0}12.702%{opacity:0}12.766%{opacity:0.5;stroke-dashoffset:32}16.117%{opacity:0.5;stroke-dashoffset:-65}16.181%{opacity:0}100%{opacity:0}}
+.ord .ord-6{animation-name:ord-6}@keyframes ord-6{0%{opacity:0}17.489%{opacity:0}17.553%{opacity:1;transform:translate(895px,135px)}19.787%{opacity:1;transform:translate(980px,135px)}19.851%{opacity:0}100%{opacity:0}}
+.ord .ord-7{animation-name:ord-7}@keyframes ord-7{0%{opacity:0}17.489%{opacity:0}17.553%{opacity:0.5;stroke-dashoffset:42}20.904%{opacity:0.5;stroke-dashoffset:-85}20.968%{opacity:0}100%{opacity:0}}
+.ord .ord-8{animation-name:ord-8}@keyframes ord-8{0%{opacity:0}5.106%{opacity:0}6.383%{opacity:1}47.812%{opacity:1}49.088%{opacity:0}100%{opacity:0}}
+.ord .ord-9{animation-name:ord-9}@keyframes ord-9{0%{opacity:0}5.106%{opacity:0}6.383%{opacity:1}47.812%{opacity:1}49.088%{opacity:0}100%{opacity:0}}
+.ord .ord-10{animation-name:ord-10}@keyframes ord-10{0%{opacity:0}9.894%{opacity:0}11.17%{opacity:1}47.812%{opacity:1}49.088%{opacity:0}100%{opacity:0}}
+.ord .ord-11{animation-name:ord-11}@keyframes ord-11{0%{opacity:0}9.894%{opacity:0}11.17%{opacity:1}47.812%{opacity:1}49.088%{opacity:0}100%{opacity:0}}
+.ord .ord-12{animation-name:ord-12}@keyframes ord-12{0%{opacity:0}14.681%{opacity:0}15.957%{opacity:1}47.812%{opacity:1}49.088%{opacity:0}100%{opacity:0}}
+.ord .ord-13{animation-name:ord-13}@keyframes ord-13{0%{opacity:0}14.681%{opacity:0}15.957%{opacity:1}47.812%{opacity:1}49.088%{opacity:0}100%{opacity:0}}
+.ord .ord-14{animation-name:ord-14}@keyframes ord-14{0%{opacity:0}19.468%{opacity:0}20.745%{opacity:1}47.812%{opacity:1}49.088%{opacity:0}100%{opacity:0}}
+.ord .ord-15{animation-name:ord-15}@keyframes ord-15{0%{opacity:0}1.277%{opacity:1}47.812%{opacity:1}49.088%{opacity:0}100%{opacity:0}}
+.ord .ord-16{animation-name:ord-16}@keyframes ord-16{0%{opacity:0}52.216%{opacity:0}52.28%{opacity:1;transform:translate(980px,185px)}54.514%{opacity:1;transform:translate(895px,185px)}54.578%{opacity:0}100%{opacity:0}}
+.ord .ord-17{animation-name:ord-17}@keyframes ord-17{0%{opacity:0}52.216%{opacity:0}52.28%{opacity:0.5;stroke-dashoffset:42}55.631%{opacity:0.5;stroke-dashoffset:-85}55.695%{opacity:0}100%{opacity:0}}
+.ord .ord-18{animation-name:ord-18}@keyframes ord-18{0%{opacity:0}57.003%{opacity:0}57.067%{opacity:1;transform:translate(715px,185px)}59.301%{opacity:1;transform:translate(650px,185px)}59.365%{opacity:0}100%{opacity:0}}
+.ord .ord-19{animation-name:ord-19}@keyframes ord-19{0%{opacity:0}57.003%{opacity:0}57.067%{opacity:0.5;stroke-dashoffset:32}60.418%{opacity:0.5;stroke-dashoffset:-65}60.482%{opacity:0}100%{opacity:0}}
+.ord .ord-20{animation-name:ord-20}@keyframes ord-20{0%{opacity:0}61.79%{opacity:0}61.854%{opacity:1;transform:translate(470px,185px)}64.088%{opacity:1;transform:translate(405px,185px)}64.152%{opacity:0}100%{opacity:0}}
+.ord .ord-21{animation-name:ord-21}@keyframes ord-21{0%{opacity:0}61.79%{opacity:0}61.854%{opacity:0.5;stroke-dashoffset:32}65.205%{opacity:0.5;stroke-dashoffset:-65}65.269%{opacity:0}100%{opacity:0}}
+.ord .ord-22{animation-name:ord-22}@keyframes ord-22{0%{opacity:0}66.578%{opacity:0}66.641%{opacity:1;transform:translate(225px,185px)}68.875%{opacity:1;transform:translate(140px,185px)}68.939%{opacity:0}100%{opacity:0}}
+.ord .ord-23{animation-name:ord-23}@keyframes ord-23{0%{opacity:0}66.578%{opacity:0}66.641%{opacity:0.5;stroke-dashoffset:42}69.992%{opacity:0.5;stroke-dashoffset:-85}70.056%{opacity:0}100%{opacity:0}}
+.ord .ord-24{animation-name:ord-24}@keyframes ord-24{0%{opacity:0}51.96%{opacity:0}53.237%{opacity:1}98.723%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.ord .ord-25{animation-name:ord-25}@keyframes ord-25{0%{opacity:0}54.195%{opacity:0}55.471%{opacity:1}98.723%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.ord .ord-26{animation-name:ord-26}@keyframes ord-26{0%{opacity:0}54.195%{opacity:0}55.471%{opacity:1}98.723%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.ord .ord-27{animation-name:ord-27}@keyframes ord-27{0%{opacity:0}58.982%{opacity:0}60.258%{opacity:1}98.723%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.ord .ord-28{animation-name:ord-28}@keyframes ord-28{0%{opacity:0}58.982%{opacity:0}60.258%{opacity:1}98.723%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.ord .ord-29{animation-name:ord-29}@keyframes ord-29{0%{opacity:0}63.769%{opacity:0}65.046%{opacity:1}98.723%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.ord .ord-30{animation-name:ord-30}@keyframes ord-30{0%{opacity:0}63.769%{opacity:0}65.046%{opacity:1}98.723%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.ord .ord-31{animation-name:ord-31}@keyframes ord-31{0%{opacity:0}68.556%{opacity:0}69.833%{opacity:1}98.723%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.ord .ord-32{animation-name:ord-32}@keyframes ord-32{0%{opacity:0}49.088%{opacity:0}50.365%{opacity:1}98.723%{opacity:1}100%{opacity:0}100%{opacity:0}}
+</style>
+<defs><marker id="ord-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="ord-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="ord-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="ord-head-log" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="ord-bg" x="0.5" y="0.5" width="1119" height="339" rx="14"/>
+<rect class="ord-frame" x="195" y="40" width="730" height="200" rx="14"/>
+<text class="ord-title" x="211" y="62">middlewares: [first, my-headers, last]</text>
+<path class="ord-edge ord-request" d="M140 135L225 135" marker-end="url(#ord-edge)"/>
+<path class="ord-edge ord-request" d="M405 135L470 135" marker-end="url(#ord-edge)"/>
+<path class="ord-edge ord-request" d="M650 135L715 135" marker-end="url(#ord-edge)"/>
+<path class="ord-edge ord-request" d="M895 135L980 135" marker-end="url(#ord-edge)"/>
+<path class="ord-edge ord-request" d="M980 185L895 185" marker-end="url(#ord-edge)"/>
+<path class="ord-edge ord-request" d="M715 185L650 185" marker-end="url(#ord-edge)"/>
+<path class="ord-edge ord-request" d="M470 185L405 185" marker-end="url(#ord-edge)"/>
+<path class="ord-edge ord-request" d="M225 185L140 185" marker-end="url(#ord-edge)"/>
+<path class="ord-trail ord-info ord-anim ord-1" d="M140 135L225 135" pathLength="85" stroke-dasharray="42 170"/>
+<path class="ord-trail ord-info ord-anim ord-3" d="M405 135L470 135" pathLength="65" stroke-dasharray="32 130"/>
+<path class="ord-trail ord-info ord-anim ord-5" d="M650 135L715 135" pathLength="65" stroke-dasharray="32 130"/>
+<path class="ord-trail ord-info ord-anim ord-7" d="M895 135L980 135" pathLength="85" stroke-dasharray="42 170"/>
+<path class="ord-trail ord-info ord-anim ord-17" d="M980 185L895 185" pathLength="85" stroke-dasharray="42 170"/>
+<path class="ord-trail ord-info ord-anim ord-19" d="M715 185L650 185" pathLength="65" stroke-dasharray="32 130"/>
+<path class="ord-trail ord-info ord-anim ord-21" d="M470 185L405 185" pathLength="65" stroke-dasharray="32 130"/>
+<path class="ord-trail ord-info ord-anim ord-23" d="M225 185L140 185" pathLength="85" stroke-dasharray="42 170"/>
+<rect class="ord-node" x="20" y="110" width="120" height="100" rx="10"/>
+<text class="ord-name" x="80" y="157">Client</text>
+<text class="ord-sub" x="80" y="174"></text>
+<rect class="ord-node" x="225" y="110" width="180" height="100" rx="10"/>
+<text class="ord-name" x="315" y="157">first</text>
+<text class="ord-sub" x="315" y="174">another middleware</text>
+<rect class="ord-node" x="470" y="110" width="180" height="100" rx="10"/>
+<text class="ord-name" x="560" y="157">my-headers</text>
+<text class="ord-sub" x="560" y="174">this plugin</text>
+<rect class="ord-node" x="715" y="110" width="180" height="100" rx="10"/>
+<text class="ord-name" x="805" y="157">last</text>
+<text class="ord-sub" x="805" y="174">another middleware</text>
+<rect class="ord-node" x="980" y="110" width="120" height="100" rx="10"/>
+<text class="ord-name" x="1040" y="157">Service</text>
+<text class="ord-sub" x="1040" y="174"></text>
+<circle class="ord-dot ord-info ord-anim ord-0" r="6.5"/>
+<circle class="ord-dot ord-info ord-anim ord-2" r="6.5"/>
+<circle class="ord-dot ord-info ord-anim ord-4" r="6.5"/>
+<circle class="ord-dot ord-info ord-anim ord-6" r="6.5"/>
+<rect class="ord-glow ord-info ord-anim ord-8" x="225" y="110" width="180" height="100" rx="10"/>
+<rect class="ord-glow ord-ok ord-anim ord-10" x="470" y="110" width="180" height="100" rx="10"/>
+<rect class="ord-glow ord-bad ord-anim ord-12" x="715" y="110" width="180" height="100" rx="10"/>
+<rect class="ord-glow ord-info ord-anim ord-14" x="980" y="110" width="120" height="100" rx="10"/>
+<text class="ord-caption ord-anim ord-15"><tspan x="560" y="295">The request goes through the list in its order. The rules see what</tspan><tspan x="560" y="317">the first middleware added, and not what the last one will add.</tspan></text>
+<circle class="ord-dot ord-info ord-anim ord-16" r="6.5"/>
+<circle class="ord-dot ord-info ord-anim ord-18" r="6.5"/>
+<circle class="ord-dot ord-info ord-anim ord-20" r="6.5"/>
+<circle class="ord-dot ord-info ord-anim ord-22" r="6.5"/>
+<rect class="ord-glow ord-info ord-anim ord-24" x="980" y="110" width="120" height="100" rx="10"/>
+<rect class="ord-glow ord-info ord-anim ord-25" x="715" y="110" width="180" height="100" rx="10"/>
+<rect class="ord-glow ord-ok ord-anim ord-27" x="470" y="110" width="180" height="100" rx="10"/>
+<rect class="ord-glow ord-bad ord-anim ord-29" x="225" y="110" width="180" height="100" rx="10"/>
+<rect class="ord-glow ord-info ord-anim ord-31" x="20" y="110" width="120" height="100" rx="10"/>
+<text class="ord-caption ord-anim ord-32"><tspan x="560" y="295">The response comes back in the opposite order. The rules can change</tspan><tspan x="560" y="317">what the last middleware added, and not what the first one will add.</tspan></text>
+<g class="ord-anim ord-9"><rect class="ord-dot ord-info" x="242" y="90" width="146" height="24" rx="12"/><text class="ord-badge" x="315" y="107">adds X-Auth-User</text></g>
+<g class="ord-anim ord-11"><rect class="ord-dot ord-ok" x="487" y="90" width="146" height="24" rx="12"/><text class="ord-badge" x="560" y="107">sees X-Auth-User</text></g>
+<g class="ord-anim ord-13"><rect class="ord-dot ord-bad" x="740" y="90" width="130" height="24" rx="12"/><text class="ord-badge" x="805" y="107">added too late</text></g>
+<g class="ord-anim ord-26"><rect class="ord-dot ord-info" x="716" y="90" width="178" height="24" rx="12"/><text class="ord-badge" x="805" y="107">adds X-Frame-Options</text></g>
+<g class="ord-anim ord-28"><rect class="ord-dot ord-ok" x="499" y="90" width="122" height="24" rx="12"/><text class="ord-badge" x="560" y="107">can change it</text></g>
+<g class="ord-anim ord-30"><rect class="ord-dot ord-bad" x="250" y="90" width="130" height="24" rx="12"/><text class="ord-badge" x="315" y="107">added too late</text></g>
+<text class="ord-caption ord-still"><tspan x="560" y="295">Rules see the request headers of the middlewares before</tspan><tspan x="560" y="317">the plugin, and the response headers of the ones after it.</tspan></text>
+</svg>

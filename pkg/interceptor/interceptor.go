@@ -1,3 +1,4 @@
+// Package interceptor runs the header rules before the next handler and before its response is sent.
 package interceptor
 
 import (
@@ -5,53 +6,103 @@ import (
 	"errors"
 	"net"
 	"net/http"
-	"regexp"
 	"strings"
 
-	"log/slog"
+	"github.com/david-garcia-garcia/traefik-swapheaders/pkg/rules"
 )
 
-// ResponseHeaderInterceptor wraps http.ResponseWriter to intercept response headers
-// and move matching headers from response to request (for logging purposes)
-type ResponseHeaderInterceptor struct {
+// Interceptor runs the header rules around one call to the next handler. It wraps
+// http.ResponseWriter to run the response rules before the headers are sent.
+type Interceptor struct {
 	http.ResponseWriter
-	req            *http.Request
+	req        *http.Request
+	onRequest  *rules.List
+	onResponse *rules.List
+
 	nextHeader     http.Header // copy of the request headers used by the next handler
-	movedHeader    http.Header // response headers to add to the request
-	headerRegex    *regexp.Regexp
+	sets           rules.HeaderSets
 	headersWritten bool
-	statusCode     int
-	logger         *slog.Logger
+	hijacked       bool
 }
 
-// NewResponseHeaderInterceptor creates a new response header interceptor.
-func NewResponseHeaderInterceptor(rw http.ResponseWriter, req *http.Request, headerRegex *regexp.Regexp, logger *slog.Logger) *ResponseHeaderInterceptor {
-	return &ResponseHeaderInterceptor{
+// New creates the interceptor of one request.
+func New(rw http.ResponseWriter, req *http.Request, onRequest, onResponse *rules.List) *Interceptor {
+	return &Interceptor{
 		ResponseWriter: rw,
 		req:            req,
-		movedHeader:    make(http.Header),
-		headerRegex:    headerRegex,
-		logger:         logger,
+		onRequest:      onRequest,
+		onResponse:     onResponse,
+		sets:           rules.HeaderSets{Path: req.URL.Path},
 	}
 }
 
-// ServeNext calls the next handler with its own copy of the request headers, and updates
-// the original ones, which the access log reads, only after the handler has returned.
-// The map must not be shared: Traefik's mirroring service keeps reading it from another
-// goroutine, and a concurrent write would stop the whole process with a fatal error.
-func (r *ResponseHeaderInterceptor) ServeNext(next http.Handler) {
-	nextReq := r.req.WithContext(r.req.Context())
-	nextReq.Header = r.req.Header.Clone()
-	r.nextHeader = nextReq.Header
+// ServeNext applies the request rules, and calls the next handler with its own copy of the
+// request headers. The original ones, which the access log reads, are updated only after the
+// handler has returned. The map must not be shared: Traefik's mirroring service keeps reading
+// it from another goroutine, and a concurrent write would stop the whole process with a fatal error.
+func (r *Interceptor) ServeNext(next http.Handler) {
+	if r.onRequest.Uses(rules.SetOriginalRequest) || r.onResponse.Uses(rules.SetOriginalRequest) {
+		r.sets.Original = rules.NewHeaders(headersWithHost(r.req.Header, r.req.Host))
+	}
+	nextReq := r.applyRequestRules()
 
 	// Deferred because the reverse proxy panics to abort a response, which is logged too
 	defer r.updateRequestHeaders()
+
+	if r.onResponse.Empty() {
+		next.ServeHTTP(r.ResponseWriter, nextReq)
+		return
+	}
+
+	// The next handler can change its headers at any time, so the response rules use a copy
+	if r.onResponse.Uses(rules.SetRequest) {
+		r.sets.Request = rules.NewRecordedHeaders(headersWithHost(r.nextHeader, nextReq.Host))
+	}
 	next.ServeHTTP(r, nextReq)
+
+	// The server sends the headers itself when the handler writes nothing
+	if !r.headersWritten && !r.hijacked {
+		r.applyResponseRules(http.StatusOK)
+	}
 }
 
-// updateRequestHeaders applies to the original request the changes made by the next
-// handlers, and adds the headers moved from the response.
-func (r *ResponseHeaderInterceptor) updateRequestHeaders() {
+// applyResponseRules applies the rules to the final response.
+func (r *Interceptor) applyResponseRules(code int) {
+	r.headersWritten = true
+	r.sets.Status = code
+	r.sets.Response = rules.NewHeaders(r.Header())
+	r.onResponse.Apply(r.sets)
+}
+
+// writeInformational sends a response that comes before the final one, such as 103 Early Hints.
+func (r *Interceptor) writeInformational(code int) {
+	header := r.Header()
+	r.sets.Status = code
+	before := r.onResponse.ApplyInformational(r.sets, header)
+	r.ResponseWriter.WriteHeader(code)
+
+	// The final response uses the same map, and its rules need the headers as they were
+	for name, values := range before {
+		header[name] = values
+	}
+}
+
+// applyRequestRules returns the request for the next handler.
+func (r *Interceptor) applyRequestRules() *http.Request {
+	header := headersWithHost(r.req.Header, r.req.Host)
+	r.onRequest.Apply(rules.HeaderSets{Original: r.sets.Original, Request: rules.NewHeaders(header), Path: r.sets.Path})
+
+	nextReq := r.req.WithContext(r.req.Context())
+	nextReq.Host = header.Get(rules.HostHeader)
+	delete(header, rules.HostHeader)
+	nextReq.Header = header
+	r.nextHeader = header
+	return nextReq
+}
+
+// updateRequestHeaders applies to the original request the changes made by the request rules
+// and by the next handlers, and then the ones made by the response rules.
+func (r *Interceptor) updateRequestHeaders() {
 	header := r.req.Header
 	for name := range header {
 		if _, ok := r.nextHeader[name]; !ok {
@@ -59,60 +110,45 @@ func (r *ResponseHeaderInterceptor) updateRequestHeaders() {
 		}
 	}
 	for name, values := range r.nextHeader {
-		// Copied so that appending below cannot write to a slice shared with the next handlers
+		// Copied so that the original request never shares a slice with the next handlers
 		header[name] = append([]string(nil), values...)
 	}
-	for name, values := range r.movedHeader {
-		header[name] = append(header[name], values...)
+	if r.onResponse.Uses(rules.SetRequest) {
+		r.sets.Request.ApplyChanges(header)
 	}
 }
 
-// Header returns the header map that will be sent by WriteHeader.
-func (r *ResponseHeaderInterceptor) Header() http.Header {
-	return r.ResponseWriter.Header()
+// headersWithHost returns a copy of the headers that also has the host, for the rules.
+func headersWithHost(header http.Header, host string) http.Header {
+	withHost := header.Clone()
+	if withHost == nil {
+		withHost = make(http.Header)
+	}
+	delete(withHost, rules.HostHeader)
+	if host != "" {
+		withHost[rules.HostHeader] = []string{host}
+	}
+	return withHost
 }
 
-// WriteHeader sends an HTTP response header with the provided status code.
-// Before sending, we take out the matching headers, which ServeNext adds to the request.
-func (r *ResponseHeaderInterceptor) WriteHeader(code int) {
+// WriteHeader applies the response rules and sends the headers with the provided status code.
+func (r *Interceptor) WriteHeader(code int) {
 	if r.headersWritten {
 		return
 	}
 
-	// Informational responses (such as 103 Early Hints) come before the final
-	// one, so they must not mark the headers as written. 101 is final.
-	if code >= http.StatusOK || code == http.StatusSwitchingProtocols {
-		r.headersWritten = true
-		r.statusCode = code
+	// 101 is final, unlike the other informational responses
+	if code < http.StatusOK && code != http.StatusSwitchingProtocols {
+		r.writeInformational(code)
+		return
 	}
 
-	// If we have a regex pattern, intercept matching headers
-	if r.headerRegex != nil {
-		responseHeaders := r.ResponseWriter.Header()
-
-		// Iterate through all response headers
-		// Delete matching headers immediately to avoid double iteration
-		for headerName, values := range responseHeaders {
-			// Check if header name matches the regex (case-insensitive via regex flag)
-			if r.headerRegex.MatchString(headerName) {
-				// Move header from response to request
-				for _, value := range values {
-					r.movedHeader.Add(headerName, value)
-				}
-				responseHeaders.Del(headerName)
-				r.logger.Debug("moved header from response to request",
-					"header", headerName,
-					"values", values,
-					"path", r.req.URL.Path)
-			}
-		}
-	}
-
+	r.applyResponseRules(code)
 	r.ResponseWriter.WriteHeader(code)
 }
 
 // Write writes the data to the connection as part of an HTTP reply.
-func (r *ResponseHeaderInterceptor) Write(b []byte) (int, error) {
+func (r *Interceptor) Write(b []byte) (int, error) {
 	if !r.headersWritten {
 		r.WriteHeader(http.StatusOK)
 	}
@@ -126,14 +162,14 @@ func (r *ResponseHeaderInterceptor) Write(b []byte) (int, error) {
 // isStreaming reports whether the response has to reach the client as it is written.
 // Traefik runs plugins in Yaegi, which hides Flush from the reverse proxy, so Write
 // flushes in the same cases as httputil.ReverseProxy: event streams and unknown length.
-func (r *ResponseHeaderInterceptor) isStreaming() bool {
-	header := r.ResponseWriter.Header()
+func (r *Interceptor) isStreaming() bool {
+	header := r.Header()
 	return header.Get("Content-Length") == "" || strings.HasPrefix(header.Get("Content-Type"), "text/event-stream")
 }
 
 // Flush sends buffered data to the client, so streamed responses are not held back.
 // Headers are processed first because flushing sends them.
-func (r *ResponseHeaderInterceptor) Flush() {
+func (r *Interceptor) Flush() {
 	flusher, ok := r.ResponseWriter.(http.Flusher)
 	if !ok {
 		return
@@ -145,10 +181,12 @@ func (r *ResponseHeaderInterceptor) Flush() {
 }
 
 // Hijack hands the connection over to the caller, which protocol upgrades such as WebSocket need.
-func (r *ResponseHeaderInterceptor) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+func (r *Interceptor) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	hijacker, ok := r.ResponseWriter.(http.Hijacker)
 	if !ok {
 		return nil, nil, errors.New("the underlying ResponseWriter does not support hijacking")
 	}
-	return hijacker.Hijack()
+	conn, buffer, err := hijacker.Hijack()
+	r.hijacked = err == nil
+	return conn, buffer, err
 }

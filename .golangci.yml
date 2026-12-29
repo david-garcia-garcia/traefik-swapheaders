@@ -11,6 +11,12 @@ linters:
   - unconvert
   - unparam
   - wastedassign
+  exclusions:
+    rules:
+    # Test tables are easier to read with the same words as the configuration
+    - path: _test\.go
+      linters:
+      - goconst
 
 formatters:
   enable:

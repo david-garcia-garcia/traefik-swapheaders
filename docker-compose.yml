@@ -8,24 +8,28 @@ services:
       - "--accesslog"
       - "--accesslog.filepath=/var/log/traefik/access.log"
       - "--accesslog.format=json"
-      - "--accesslog.fields.headers.names.X-App-Metrics=keep"
-      - "--accesslog.fields.headers.names.X-App-Info=keep"
-      - "--accesslog.fields.headers.names.X-Metrics-RequestId=keep"
+      # Every header is logged, so that the tests also see the ones that should not be there
+      - "--accesslog.fields.headers.defaultmode=keep"
       - "--api.insecure=true"
       - "--providers.docker=true"
       - "--providers.docker.exposedbydefault=false"
-      - "--providers.file.filename=/etc/traefik/mirroring.yml"
+      - "--providers.file.directory=/etc/traefik/dynamic"
+      # The examples of docs/, see test-service-response-headers/examples.py
+      - "--providers.http.endpoint=http://response-header-test-service:8083"
+      - "--providers.http.pollinterval=1s"
       - "--entrypoints.web.address=:80"
       - "--experimental.localplugins.swapheaders.modulename=github.com/david-garcia-garcia/traefik-swapheaders"
       - "--experimental.localplugins.swapheaders.settings.useunsafe=true"
+      # The Yaegi version that runs the plugin: v1 is the default of Traefik
+      - "--experimental.defaultruntimeversion=${YAEGI_VERSION:-v1}"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - logs-local:/var/log/traefik
-      - ./scripts/mirroring.yml:/etc/traefik/mirroring.yml:ro
+      - ./scripts/dynamic:/etc/traefik/dynamic:ro
       - './:/plugins-local/src/github.com/david-garcia-garcia/traefik-swapheaders'
     ports:
-      - 8000:80
-      - 8080:8080
+      - ${TEST_HTTP_PORT:-8000}:80
+      - ${TEST_API_PORT:-8080}:8080
 
   # Custom service that sets response headers for testing
   response-header-test-service:
@@ -34,20 +38,98 @@ services:
       dockerfile: Dockerfile
     container_name: "response-header-test-service"
     restart: unless-stopped
+    volumes:
+      - ./docs:/docs:ro
+    networks:
+      default:
+        aliases: [auth]
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.router-responseheader-test.rule=PathPrefix(`/test`)"
       - "traefik.http.routers.router-responseheader-test.entrypoints=web"
       - "traefik.http.routers.router-responseheader-test.middlewares=swapheaders-test@docker"
       - "traefik.http.services.service-responseheader-test.loadbalancer.server.port=8080"
-      - "traefik.http.middlewares.swapheaders-test.plugin.swapheaders.responseHeaderToRequestRegex=^x-(app|metrics)-"
+      - "traefik.http.middlewares.swapheaders-test.plugin.swapheaders.onRequest[0].action=delete"
+      - "traefik.http.middlewares.swapheaders-test.plugin.swapheaders.onRequest[0].target=request"
+      - "traefik.http.middlewares.swapheaders-test.plugin.swapheaders.onRequest[0].headerRegex=^x-(app|metrics)-"
+      - "traefik.http.middlewares.swapheaders-test.plugin.swapheaders.onResponse[0].action=move"
+      - "traefik.http.middlewares.swapheaders-test.plugin.swapheaders.onResponse[0].from=response"
+      - "traefik.http.middlewares.swapheaders-test.plugin.swapheaders.onResponse[0].to=request"
+      - "traefik.http.middlewares.swapheaders-test.plugin.swapheaders.onResponse[0].headerRegex=^x-(app|metrics)-"
       - "traefik.http.middlewares.swapheaders-test.plugin.swapheaders.logLevel=DEBUG"
-      # Same service with the request header removal turned off
+      # Same service without the rule that deletes the headers sent by the client
       - "traefik.http.routers.router-keep-test.rule=PathPrefix(`/keep`)"
       - "traefik.http.routers.router-keep-test.entrypoints=web"
       - "traefik.http.routers.router-keep-test.middlewares=swapheaders-keep@docker"
-      - "traefik.http.middlewares.swapheaders-keep.plugin.swapheaders.responseHeaderToRequestRegex=^x-(app|metrics)-"
-      - "traefik.http.middlewares.swapheaders-keep.plugin.swapheaders.removeMatchingRequestHeaders=false"
+      - "traefik.http.middlewares.swapheaders-keep.plugin.swapheaders.onResponse[0].action=move"
+      - "traefik.http.middlewares.swapheaders-keep.plugin.swapheaders.onResponse[0].from=response"
+      - "traefik.http.middlewares.swapheaders-keep.plugin.swapheaders.onResponse[0].to=request"
+      - "traefik.http.middlewares.swapheaders-keep.plugin.swapheaders.onResponse[0].headerRegex=^x-(app|metrics)-"
+      # Rules configured with labels. A dollar sign is written twice because of Docker Compose
+      - "traefik.http.routers.router-labels.rule=PathPrefix(`/rules/labels`)"
+      - "traefik.http.routers.router-labels.entrypoints=web"
+      - "traefik.http.routers.router-labels.service=echo@file"
+      - "traefik.http.routers.router-labels.middlewares=rules-labels"
+      - "traefik.http.middlewares.rules-labels.plugin.swapheaders.onRequest[0].action=replace"
+      - "traefik.http.middlewares.rules-labels.plugin.swapheaders.onRequest[0].target=request"
+      - "traefik.http.middlewares.rules-labels.plugin.swapheaders.onRequest[0].headerRegex=^x-(one|a{1,2})$$"
+      - "traefik.http.middlewares.rules-labels.plugin.swapheaders.onRequest[0].pattern=(\\d+)-(\\w+)"
+      - "traefik.http.middlewares.rules-labels.plugin.swapheaders.onRequest[0].replacement=$$2-$$1"
+      - "traefik.http.middlewares.rules-labels.plugin.swapheaders.onRequest[1].action=set"
+      - "traefik.http.middlewares.rules-labels.plugin.swapheaders.onRequest[1].target=request"
+      - "traefik.http.middlewares.rules-labels.plugin.swapheaders.onRequest[1].header=X-One"
+      - "traefik.http.middlewares.rules-labels.plugin.swapheaders.onRequest[1].value=added"
+      - "traefik.http.middlewares.rules-labels.plugin.swapheaders.onRequest[1].append=true"
+      - "traefik.http.middlewares.rules-labels.plugin.swapheaders.onRequest[1].separator=, "
+      - "traefik.http.middlewares.rules-labels.plugin.swapheaders.onResponse[0].action=move"
+      - "traefik.http.middlewares.rules-labels.plugin.swapheaders.onResponse[0].from=response"
+      - "traefik.http.middlewares.rules-labels.plugin.swapheaders.onResponse[0].to=request"
+      - "traefik.http.middlewares.rules-labels.plugin.swapheaders.onResponse[0].header=X-App-User"
+      # Values with spaces at the ends, and conditions
+      - "traefik.http.routers.past-labels.rule=Path(`/past/labels`)"
+      - "traefik.http.routers.past-labels.entrypoints=web"
+      - "traefik.http.routers.past-labels.service=echo@file"
+      - "traefik.http.routers.past-labels.middlewares=past-labels"
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onRequest[0].action=replace"
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onRequest[0].target=request"
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onRequest[0].header=X-A"
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onRequest[0].pattern=a"
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onRequest[0].replacement= b "
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onRequest[1].action=set"
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onRequest[1].target=request"
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onRequest[1].header=X-B"
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onRequest[1].value=end"
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onRequest[1].append=true"
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onRequest[1].separator= "
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onResponse[0].action=set"
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onResponse[0].target=response"
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onResponse[0].header=X-Error"
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onResponse[0].value=true"
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onResponse[0].onlyIfMissing=true"
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onResponse[0].when[0].from=status"
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onResponse[0].when[0].pattern=^5"
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onResponse[0].when[1].from=request"
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onResponse[0].when[1].header=X-Quiet"
+      - "traefik.http.middlewares.past-labels.plugin.swapheaders.onResponse[0].when[1].not=true"
+      # The labels of docs/examples-setup.md
+      - "traefik.http.routers.format-labels.rule=Path(`/examples/format-labels`)"
+      - "traefik.http.routers.format-labels.entrypoints=web"
+      - "traefik.http.routers.format-labels.service=echo@file"
+      - "traefik.http.routers.format-labels.middlewares=format-labels"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[0].action=replace"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[0].target=request"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[0].header=X-Version"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[0].pattern=^v(\\d+)$$"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[0].replacement=$${1}"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[1].action=set"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[1].target=request"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[1].header=X-Version"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[1].value=stable"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[1].append=true"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onRequest[1].separator=-"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onResponse[0].action=delete"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onResponse[0].target=response"
+      - "traefik.http.middlewares.format-labels.plugin.swapheaders.onResponse[0].header=Server"
 
 volumes:
   logs-local:

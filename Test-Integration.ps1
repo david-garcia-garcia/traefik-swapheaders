@@ -28,6 +28,10 @@
 .EXAMPLE
     ./Test-Integration.ps1 -SkipWait
     Runs tests assuming services are already running
+
+.EXAMPLE
+    $env:TEST_HTTP_PORT = 18000; $env:TEST_API_PORT = 18080; ./Test-Integration.ps1
+    Uses other ports than 8000 and 8080
 #>
 
 [CmdletBinding()]
@@ -38,6 +42,10 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+# docker-compose.yml reads the same variables
+$httpPort = $env:TEST_HTTP_PORT ? $env:TEST_HTTP_PORT : 8000
+$apiPort = $env:TEST_API_PORT ? $env:TEST_API_PORT : 8080
 
 # Colors for output
 $Colors = @{
@@ -164,8 +172,8 @@ try {
         Write-Step "Waiting for services to become ready..."
         
         $servicesReady = @(
-            (Test-ServiceHealth -Url "http://localhost:8080/api/rawdata" -ServiceName "Traefik API"),
-            (Test-ServiceHealth -Url "http://localhost:8000/test" -ServiceName "Test service")
+            (Test-ServiceHealth -Url "http://localhost:$apiPort/api/rawdata" -ServiceName "Traefik API"),
+            (Test-ServiceHealth -Url "http://localhost:$httpPort/test" -ServiceName "Test service")
         )
         
         if ($servicesReady -contains $false) {
