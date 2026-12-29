@@ -133,6 +133,8 @@ http:
 6. **Headers appear in Traefik access logs** (as request headers)
 7. **Headers are NOT sent** to the client
 
+The moved headers are added to the request once the response has finished, so the services and middlewares behind the plugin, including [mirrors](https://doc.traefik.io/traefik/routing/services/#mirroring-service), do not receive them.
+
 ## Known Limitations
 
 - On protocol upgrades such as WebSocket, matching headers in the `101 Switching Protocols` response are not moved and **do reach the client**.

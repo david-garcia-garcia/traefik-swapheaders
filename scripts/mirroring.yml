@@ -1,0 +1,28 @@
+# Mirroring services can only be defined with the file provider
+http:
+  routers:
+    mirroring:
+      rule: "Path(`/mirroring`)"
+      entryPoints: [web]
+      middlewares: [swapheaders-test@docker]
+      service: mirroring
+    # Returns the headers of the last request received by the mirror
+    mirror-last:
+      rule: "Path(`/mirror-last`)"
+      entryPoints: [web]
+      service: mirror
+  services:
+    mirroring:
+      mirroring:
+        service: main
+        mirrors:
+          - name: mirror
+            percent: 100
+    main:
+      loadBalancer:
+        servers:
+          - url: "http://response-header-test-service:8080"
+    mirror:
+      loadBalancer:
+        servers:
+          - url: "http://response-header-test-service:8081"

@@ -14,12 +14,14 @@ services:
       - "--api.insecure=true"
       - "--providers.docker=true"
       - "--providers.docker.exposedbydefault=false"
+      - "--providers.file.filename=/etc/traefik/mirroring.yml"
       - "--entrypoints.web.address=:80"
       - "--experimental.localplugins.swapheaders.modulename=github.com/david-garcia-garcia/traefik-swapheaders"
       - "--experimental.localplugins.swapheaders.settings.useunsafe=true"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - logs-local:/var/log/traefik
+      - ./scripts/mirroring.yml:/etc/traefik/mirroring.yml:ro
       - './:/plugins-local/src/github.com/david-garcia-garcia/traefik-swapheaders'
     ports:
       - 8000:80

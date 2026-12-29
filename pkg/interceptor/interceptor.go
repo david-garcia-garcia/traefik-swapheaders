@@ -16,6 +16,8 @@ import (
 type ResponseHeaderInterceptor struct {
 	http.ResponseWriter
 	req            *http.Request
+	nextHeader     http.Header // copy of the request headers used by the next handler
+	movedHeader    http.Header // response headers to add to the request
 	headerRegex    *regexp.Regexp
 	headersWritten bool
 	statusCode     int
@@ -29,9 +31,42 @@ func NewResponseHeaderInterceptor(rw http.ResponseWriter, req *http.Request, hea
 	return &ResponseHeaderInterceptor{
 		ResponseWriter: rw,
 		req:            req,
+		movedHeader:    make(http.Header),
 		headerRegex:    headerRegex,
 		logger:         logger,
 		debugMode:      isDebugModeEnabled(req, debugRequestHeader, debugRequestHeaderValue),
+	}
+}
+
+// ServeNext calls the next handler with its own copy of the request headers, and updates
+// the original ones, which the access log reads, only after the handler has returned.
+// The map must not be shared: Traefik's mirroring service keeps reading it from another
+// goroutine, and a concurrent write would stop the whole process with a fatal error.
+func (r *ResponseHeaderInterceptor) ServeNext(next http.Handler) {
+	nextReq := r.req.WithContext(r.req.Context())
+	nextReq.Header = r.req.Header.Clone()
+	r.nextHeader = nextReq.Header
+
+	// Deferred because the reverse proxy panics to abort a response, which is logged too
+	defer r.updateRequestHeaders()
+	next.ServeHTTP(r, nextReq)
+}
+
+// updateRequestHeaders applies to the original request the changes made by the next
+// handlers, and adds the headers moved from the response.
+func (r *ResponseHeaderInterceptor) updateRequestHeaders() {
+	header := r.req.Header
+	for name := range header {
+		if _, ok := r.nextHeader[name]; !ok {
+			delete(header, name)
+		}
+	}
+	for name, values := range r.nextHeader {
+		// Copied so that appending below cannot write to a slice shared with the next handlers
+		header[name] = append([]string(nil), values...)
+	}
+	for name, values := range r.movedHeader {
+		header[name] = append(header[name], values...)
 	}
 }
 
@@ -41,7 +76,7 @@ func (r *ResponseHeaderInterceptor) Header() http.Header {
 }
 
 // WriteHeader sends an HTTP response header with the provided status code.
-// Before sending, we check all headers and move matching ones to the request.
+// Before sending, we take out the matching headers, which ServeNext adds to the request.
 func (r *ResponseHeaderInterceptor) WriteHeader(code int) {
 	if r.headersWritten {
 		return
@@ -65,7 +100,7 @@ func (r *ResponseHeaderInterceptor) WriteHeader(code int) {
 			if r.headerRegex.MatchString(headerName) {
 				// Move header from response to request
 				for _, value := range values {
-					r.req.Header.Add(headerName, value)
+					r.movedHeader.Add(headerName, value)
 				}
 				// Remove from response only if debug mode is NOT enabled
 				if !r.debugMode {

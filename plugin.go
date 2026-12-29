@@ -99,11 +99,12 @@ func (p *Plugin) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 	// If response header interception is configured, wrap the response writer
 	if p.responseHeaderRegex != nil {
 		headerInterceptor := interceptor.NewResponseHeaderInterceptor(rw, req, p.responseHeaderRegex, p.logger, p.config.DebugRequestHeader, p.config.DebugRequestHeaderValue)
-		// After creating the interceptor, which reads the debug header from the request
+		// After creating the interceptor, which reads the debug header from the request, and
+		// before ServeNext, which copies the headers for the next handler
 		if p.config.RemoveMatchingRequestHeaders {
 			p.removeMatchingRequestHeaders(req)
 		}
-		p.next.ServeHTTP(headerInterceptor, req)
+		headerInterceptor.ServeNext(p.next)
 	} else {
 		p.next.ServeHTTP(rw, req)
 	}
