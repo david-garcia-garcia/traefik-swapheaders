@@ -17,8 +17,6 @@ const (
 	testMetricsHeader  = "X-App-Metrics"
 	testHeaderRegex    = "^x-(app|metrics)-"
 	testAppHeaderRegex = "^x-app-"
-	testDebugHeader    = "X-Debug-Mode"
-	testDebugValue     = "true"
 )
 
 type testHandler struct {
@@ -278,7 +276,7 @@ func TestResponseHeaderInterceptor_WriteHeader(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/test", nil)
 		regex := regexp.MustCompile("^x-test-")
 
-		headerInterceptor := interceptor.NewResponseHeaderInterceptor(rr, req, regex, nil, "", "")
+		headerInterceptor := interceptor.NewResponseHeaderInterceptor(rr, req, regex, nil)
 
 		// First call
 		headerInterceptor.WriteHeader(http.StatusOK)
@@ -300,7 +298,7 @@ func TestResponseHeaderInterceptor_Write(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/test", nil)
 		regex := regexp.MustCompile("^x-test-")
 
-		headerInterceptor := interceptor.NewResponseHeaderInterceptor(rr, req, regex, nil, "", "")
+		headerInterceptor := interceptor.NewResponseHeaderInterceptor(rr, req, regex, nil)
 
 		// Write without calling WriteHeader first
 		if _, err := headerInterceptor.Write([]byte("test")); err != nil {
@@ -313,113 +311,6 @@ func TestResponseHeaderInterceptor_Write(t *testing.T) {
 		}
 		if rr.Body.String() != "test" {
 			t.Errorf("expected body 'test', got '%s'", rr.Body.String())
-		}
-	})
-}
-
-func TestPlugin_ServeHTTP_DebugMode(t *testing.T) {
-	t.Run("KeepsHeadersInResponseWhenDebugHeaderMatches", func(t *testing.T) {
-		handler := &testHandler{
-			responseHeaders: map[string]string{
-				testMetricsHeader: testMetricsValue,
-			},
-		}
-
-		cfg := &Config{
-			ResponseHeaderToRequestRegex: testAppHeaderRegex,
-			DebugRequestHeader:           testDebugHeader,
-			DebugRequestHeaderValue:      testDebugValue,
-		}
-
-		plugin, err := New(context.TODO(), handler, cfg, pluginName)
-		if err != nil {
-			t.Fatalf("expected no error, but got: %v", err)
-		}
-
-		req := httptest.NewRequest(http.MethodGet, "/test", nil)
-		req.Header.Set(testDebugHeader, testDebugValue)
-		rr := httptest.NewRecorder()
-
-		plugin.ServeHTTP(rr, req)
-
-		// Header should be moved to request
-		if req.Header.Get(testMetricsHeader) != testMetricsValue {
-			t.Errorf("expected X-App-Metrics in request headers, got: %s", req.Header.Get(testMetricsHeader))
-		}
-
-		// Header should still be in response (debug mode)
-		if rr.Header().Get(testMetricsHeader) != testMetricsValue {
-			t.Errorf("expected X-App-Metrics to remain in response (debug mode), got: %s", rr.Header().Get(testMetricsHeader))
-		}
-	})
-
-	t.Run("RemovesHeadersWhenDebugHeaderDoesNotMatch", func(t *testing.T) {
-		handler := &testHandler{
-			responseHeaders: map[string]string{
-				testMetricsHeader: testMetricsValue,
-			},
-		}
-
-		cfg := &Config{
-			ResponseHeaderToRequestRegex: testAppHeaderRegex,
-			DebugRequestHeader:           testDebugHeader,
-			DebugRequestHeaderValue:      testDebugValue,
-		}
-
-		plugin, err := New(context.TODO(), handler, cfg, pluginName)
-		if err != nil {
-			t.Fatalf("expected no error, but got: %v", err)
-		}
-
-		req := httptest.NewRequest(http.MethodGet, "/test", nil)
-		req.Header.Set(testDebugHeader, "false") // Wrong value
-		rr := httptest.NewRecorder()
-
-		plugin.ServeHTTP(rr, req)
-
-		// Header should be moved to request
-		if req.Header.Get(testMetricsHeader) != testMetricsValue {
-			t.Errorf("expected X-App-Metrics in request headers, got: %s", req.Header.Get(testMetricsHeader))
-		}
-
-		// Header should be removed from response (debug mode not enabled)
-		if rr.Header().Get(testMetricsHeader) != "" {
-			t.Errorf("expected X-App-Metrics to be removed from response, got: %s", rr.Header().Get(testMetricsHeader))
-		}
-	})
-
-	t.Run("RemovesHeadersWhenDebugHeaderNotPresent", func(t *testing.T) {
-		handler := &testHandler{
-			responseHeaders: map[string]string{
-				testMetricsHeader: testMetricsValue,
-			},
-		}
-
-		cfg := &Config{
-			ResponseHeaderToRequestRegex: testAppHeaderRegex,
-			DebugRequestHeader:           testDebugHeader,
-			DebugRequestHeaderValue:      testDebugValue,
-		}
-
-		plugin, err := New(context.TODO(), handler, cfg, pluginName)
-		if err != nil {
-			t.Fatalf("expected no error, but got: %v", err)
-		}
-
-		req := httptest.NewRequest(http.MethodGet, "/test", nil)
-		// No debug header set
-		rr := httptest.NewRecorder()
-
-		plugin.ServeHTTP(rr, req)
-
-		// Header should be moved to request
-		if req.Header.Get(testMetricsHeader) != testMetricsValue {
-			t.Errorf("expected X-App-Metrics in request headers, got: %s", req.Header.Get(testMetricsHeader))
-		}
-
-		// Header should be removed from response (debug mode not enabled)
-		if rr.Header().Get(testMetricsHeader) != "" {
-			t.Errorf("expected X-App-Metrics to be removed from response, got: %s", rr.Header().Get(testMetricsHeader))
 		}
 	})
 }

@@ -22,19 +22,16 @@ type ResponseHeaderInterceptor struct {
 	headersWritten bool
 	statusCode     int
 	logger         *slog.Logger
-	debugMode      bool
 }
 
 // NewResponseHeaderInterceptor creates a new response header interceptor.
-// Debug mode is decided here, before anything can change the request headers.
-func NewResponseHeaderInterceptor(rw http.ResponseWriter, req *http.Request, headerRegex *regexp.Regexp, logger *slog.Logger, debugRequestHeader, debugRequestHeaderValue string) *ResponseHeaderInterceptor {
+func NewResponseHeaderInterceptor(rw http.ResponseWriter, req *http.Request, headerRegex *regexp.Regexp, logger *slog.Logger) *ResponseHeaderInterceptor {
 	return &ResponseHeaderInterceptor{
 		ResponseWriter: rw,
 		req:            req,
 		movedHeader:    make(http.Header),
 		headerRegex:    headerRegex,
 		logger:         logger,
-		debugMode:      isDebugModeEnabled(req, debugRequestHeader, debugRequestHeaderValue),
 	}
 }
 
@@ -102,19 +99,11 @@ func (r *ResponseHeaderInterceptor) WriteHeader(code int) {
 				for _, value := range values {
 					r.movedHeader.Add(headerName, value)
 				}
-				// Remove from response only if debug mode is NOT enabled
-				if !r.debugMode {
-					responseHeaders.Del(headerName)
-					r.logger.Debug("moved header from response to request",
-						"header", headerName,
-						"values", values,
-						"path", r.req.URL.Path)
-				} else {
-					r.logger.Debug("moved header from response to request (debug mode - keeping in response)",
-						"header", headerName,
-						"values", values,
-						"path", r.req.URL.Path)
-				}
+				responseHeaders.Del(headerName)
+				r.logger.Debug("moved header from response to request",
+					"header", headerName,
+					"values", values,
+					"path", r.req.URL.Path)
 			}
 		}
 	}
@@ -162,16 +151,4 @@ func (r *ResponseHeaderInterceptor) Hijack() (net.Conn, *bufio.ReadWriter, error
 		return nil, nil, errors.New("the underlying ResponseWriter does not support hijacking")
 	}
 	return hijacker.Hijack()
-}
-
-// isDebugModeEnabled checks if debug mode is enabled by verifying if the request
-// contains the configured debug header with the configured value.
-func isDebugModeEnabled(req *http.Request, debugRequestHeader, debugRequestHeaderValue string) bool {
-	if debugRequestHeader == "" || debugRequestHeaderValue == "" {
-		return false
-	}
-
-	// HTTP headers are case-insensitive, but Get() does case-insensitive lookup
-	actualValue := req.Header.Get(debugRequestHeader)
-	return actualValue == debugRequestHeaderValue
 }
