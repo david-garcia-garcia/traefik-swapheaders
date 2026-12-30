@@ -17,6 +17,19 @@ accessLog:
 
 They appear with a prefix, such as `request_X-App-User`. When a header has several values, the log joins them with a comma.
 
+## Identify each request
+
+This does not need the plugin. With its `tracing` option, Traefik gives each request an ID, sends it to the service in the [`traceparent`](https://www.w3.org/TR/trace-context/) header, and records it in the access log as `trace_id`. In the static configuration:
+
+```yaml
+tracing:
+  sampleRate: 0 # create the IDs, but do not send the traces that start here to a collector
+```
+
+- When the client sends a valid `traceparent`, Traefik keeps its trace ID. If it is marked as sampled, Traefik also tries to send the trace to the collector, even with `sampleRate: 0`.
+- Do not write `traceparent` with a rule: Traefik replaces it when tracing is on.
+- Rules cannot return this ID to the client, because Traefik writes the header after the middlewares. To return an ID that the client sends, see [Return the request ID](examples-both.md#return-the-request-id).
+
 ## Log data of the response
 
 ### Log a response header and hide it from the client
