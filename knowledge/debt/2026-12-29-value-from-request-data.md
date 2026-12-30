@@ -31,7 +31,7 @@ Make `valueFrom` an object with the shape of a `when` condition, not a text. A t
 
 ```yaml
 valueFrom:
-  from: path          # later: method, query, uuid…
+  from: path          # later: method, query…
   pattern: '^/([^/]+)'  # possible later addition
 ```
 
