@@ -8,42 +8,42 @@
 <rect class="v2" x="200" y="49" width="12" height="12" rx="3"/><text x="218" y="60">Yaegi v2</text>
 <rect class="v1" x="300" y="49" width="12" height="12" rx="3"/><text x="318" y="60">Yaegi v1 (default of Traefik)</text>
 <line class="g" x1="400.0" x2="400.0" y1="84" y2="786"/><text class="m" x="400.0" y="808" text-anchor="middle" style="font-size:12px">0</text>
-<line class="g" x1="572.2" x2="572.2" y1="84" y2="786"/><text class="m" x="572.2" y="808" text-anchor="middle" style="font-size:12px">500</text>
-<line class="g" x1="744.4" x2="744.4" y1="84" y2="786"/><text class="m" x="744.4" y="808" text-anchor="middle" style="font-size:12px">1,000</text>
+<line class="g" x1="567.2" x2="567.2" y1="84" y2="786"/><text class="m" x="567.2" y="808" text-anchor="middle" style="font-size:12px">500</text>
+<line class="g" x1="734.5" x2="734.5" y1="84" y2="786"/><text class="m" x="734.5" y="808" text-anchor="middle" style="font-size:12px">1,000</text>
 <text x="386" y="128" text-anchor="end">headers middleware of Traefik, one header</text>
-<path class="co" d="M400 94h0.0q3.3972381332318196 0 3.3972381332318196 3.3972381332318196v11.20552373353636q0 3.3972381332318196 -3.3972381332318196 3.3972381332318196h-0.0z"><title>headers middleware of Traefik, one header, Compiled in Traefik: 9.9 µs</title></path><text x="411.4" y="108" style="font-size:13px">under 10</text>
+<path class="co" d="M400 94h0.0q1 0 1 1v16q0 1 -1 1h-0.0z"><title>headers middleware of Traefik, one header, Compiled in Traefik: 0.0 µs</title></path><text x="409.0" y="108" style="font-size:13px">under 10</text>
 <path class="v2" d="M400 114h0.0q1 0 1 1v16q0 1 -1 1h-0.0z"><title>headers middleware of Traefik, one header, Yaegi v2: 0.0 µs</title></path><text x="409.0" y="128" style="font-size:13px">under 10</text>
-<path class="v1" d="M400 134h0.0q1 0 1 1v16q0 1 -1 1h-0.0z"><title>headers middleware of Traefik, one header, Yaegi v1 (default of Traefik): 0.0 µs</title></path><text x="409.0" y="148" style="font-size:13px">under 10</text>
+<path class="v1" d="M400 134h0.0q2.0903887172751863 0 2.0903887172751863 2.0903887172751863v13.819222565449628q0 2.0903887172751863 -2.0903887172751863 2.0903887172751863h-0.0z"><title>headers middleware of Traefik, one header, Yaegi v1 (default of Traefik): 6.2 µs</title></path><text x="410.1" y="148" style="font-size:13px">under 10</text>
 <text x="386" y="206" text-anchor="end">A plugin that does nothing</text>
 <path class="co" d="M400 172h0.0q1 0 1 1v16q0 1 -1 1h-0.0z"><title>A plugin that does nothing, Compiled in Traefik: 0.0 µs</title></path><text x="409.0" y="186" style="font-size:13px">under 10</text>
-<path class="v2" d="M400 192h0.0q1 0 1 1v16q0 1 -1 1h-0.0z"><title>A plugin that does nothing, Yaegi v2: 2.2 µs</title></path><text x="409.0" y="206" style="font-size:13px">under 10</text>
-<path class="v1" d="M400 212h0.0q1 0 1 1v16q0 1 -1 1h-0.0z"><title>A plugin that does nothing, Yaegi v1 (default of Traefik): 1.9 µs</title></path><text x="409.0" y="226" style="font-size:13px">under 10</text>
+<path class="v2" d="M400 192h0.0q1 0 1 1v16q0 1 -1 1h-0.0z"><title>A plugin that does nothing, Yaegi v2: 0.0 µs</title></path><text x="409.0" y="206" style="font-size:13px">under 10</text>
+<path class="v1" d="M400 212h0.0q2.4147652066337977 0 2.4147652066337977 2.4147652066337977v13.170469586732406q0 2.4147652066337977 -2.4147652066337977 2.4147652066337977h-0.0z"><title>A plugin that does nothing, Yaegi v1 (default of Traefik): 7.2 µs</title></path><text x="410.4" y="226" style="font-size:13px">under 10</text>
 <text x="386" y="284" text-anchor="end">Set one request header</text>
-<path class="co" d="M400 250h0.0q1.9090888438754954 0 1.9090888438754954 1.9090888438754954v14.18182231224901q0 1.9090888438754954 -1.9090888438754954 1.9090888438754954h-0.0z"><title>Set one request header, Compiled in Traefik: 5.5 µs</title></path><text x="409.9" y="264" style="font-size:13px">under 10</text>
-<path class="v2" d="M400 270h10.9q4 0 4 4v10q0 4 -4 4h-10.9z"><title>Set one request header, Yaegi v2: 43 µs</title></path><text x="422.9" y="284" style="font-size:13px">43</text>
-<path class="v1" d="M400 290h26.4q4 0 4 4v10q0 4 -4 4h-26.4z"><title>Set one request header, Yaegi v1 (default of Traefik): 88 µs</title></path><text x="438.4" y="304" style="font-size:13px">88</text>
+<path class="co" d="M400 250h0.0q1 0 1 1v16q0 1 -1 1h-0.0z"><title>Set one request header, Compiled in Traefik: 0.0 µs</title></path><text x="409.0" y="264" style="font-size:13px">under 10</text>
+<path class="v2" d="M400 270h11.9q4 0 4 4v10q0 4 -4 4h-11.9z"><title>Set one request header, Yaegi v2: 47 µs</title></path><text x="423.9" y="284" style="font-size:13px">47</text>
+<path class="v1" d="M400 290h36.1q4 0 4 4v10q0 4 -4 4h-36.1z"><title>Set one request header, Yaegi v1 (default of Traefik): 120 µs</title></path><text x="448.1" y="304" style="font-size:13px">120</text>
 <text x="386" y="362" text-anchor="end">Set one response header</text>
-<path class="co" d="M400 328h0.0q1.635762905957467 0 1.635762905957467 1.635762905957467v14.728474188085066q0 1.635762905957467 -1.635762905957467 1.635762905957467h-0.0z"><title>Set one response header, Compiled in Traefik: 4.7 µs</title></path><text x="409.6" y="342" style="font-size:13px">under 10</text>
-<path class="v2" d="M400 348h14.7q4 0 4 4v10q0 4 -4 4h-14.7z"><title>Set one response header, Yaegi v2: 54 µs</title></path><text x="426.7" y="362" style="font-size:13px">54</text>
-<path class="v1" d="M400 368h36.3q4 0 4 4v10q0 4 -4 4h-36.3z"><title>Set one response header, Yaegi v1 (default of Traefik): 117 µs</title></path><text x="448.3" y="382" style="font-size:13px">117</text>
+<path class="co" d="M400 328h0.0q1.4314759622689868 0 1.4314759622689868 1.4314759622689868v15.137048075462026q0 1.4314759622689868 -1.4314759622689868 1.4314759622689868h-0.0z"><title>Set one response header, Compiled in Traefik: 4.3 µs</title></path><text x="409.4" y="342" style="font-size:13px">under 10</text>
+<path class="v2" d="M400 348h17.4q4 0 4 4v10q0 4 -4 4h-17.4z"><title>Set one response header, Yaegi v2: 64 µs</title></path><text x="429.4" y="362" style="font-size:13px">64</text>
+<path class="v1" d="M400 368h44.6q4 0 4 4v10q0 4 -4 4h-44.6z"><title>Set one response header, Yaegi v1 (default of Traefik): 145 µs</title></path><text x="456.6" y="382" style="font-size:13px">145</text>
 <text x="386" y="440" text-anchor="end">Move a response header to the access log</text>
-<path class="co" d="M400 406h0.0q2.9187421691833433 0 2.9187421691833433 2.9187421691833433v12.162515661633314q0 2.9187421691833433 -2.9187421691833433 2.9187421691833433h-0.0z"><title>Move a response header to the access log, Compiled in Traefik: 8.5 µs</title></path><text x="410.9" y="420" style="font-size:13px">under 10</text>
-<path class="v2" d="M400 426h17.3q4 0 4 4v10q0 4 -4 4h-17.3z"><title>Move a response header to the access log, Yaegi v2: 62 µs</title></path><text x="429.3" y="440" style="font-size:13px">62</text>
-<path class="v1" d="M400 446h56.3q4 0 4 4v10q0 4 -4 4h-56.3z"><title>Move a response header to the access log, Yaegi v1 (default of Traefik): 175 µs</title></path><text x="468.3" y="460" style="font-size:13px">175</text>
+<path class="co" d="M400 406h1.0q4 0 4 4v10q0 4 -4 4h-1.0z"><title>Move a response header to the access log, Compiled in Traefik: 15 µs</title></path><text x="413.0" y="420" style="font-size:13px">15</text>
+<path class="v2" d="M400 426h24.5q4 0 4 4v10q0 4 -4 4h-24.5z"><title>Move a response header to the access log, Yaegi v2: 85 µs</title></path><text x="436.5" y="440" style="font-size:13px">85</text>
+<path class="v1" d="M400 446h77.4q4 0 4 4v10q0 4 -4 4h-77.4z"><title>Move a response header to the access log, Yaegi v1 (default of Traefik): 243 µs</title></path><text x="489.4" y="460" style="font-size:13px">243</text>
 <text x="386" y="518" text-anchor="end">Change two cookies with a regular expression</text>
-<path class="co" d="M400 484h0.0q1.144420638238557 0 1.144420638238557 1.144420638238557v15.711158723522885q0 1.144420638238557 -1.144420638238557 1.144420638238557h-0.0z"><title>Change two cookies with a regular expression, Compiled in Traefik: 3.3 µs</title></path><text x="409.1" y="498" style="font-size:13px">under 10</text>
-<path class="v2" d="M400 504h19.2q4 0 4 4v10q0 4 -4 4h-19.2z"><title>Change two cookies with a regular expression, Yaegi v2: 67 µs</title></path><text x="431.2" y="518" style="font-size:13px">67</text>
-<path class="v1" d="M400 524h34.9q4 0 4 4v10q0 4 -4 4h-34.9z"><title>Change two cookies with a regular expression, Yaegi v1 (default of Traefik): 113 µs</title></path><text x="446.9" y="538" style="font-size:13px">113</text>
+<path class="co" d="M400 484h0.0q1.379197231094439 0 1.379197231094439 1.379197231094439v15.241605537811122q0 1.379197231094439 -1.379197231094439 1.379197231094439h-0.0z"><title>Change two cookies with a regular expression, Compiled in Traefik: 4.1 µs</title></path><text x="409.4" y="498" style="font-size:13px">under 10</text>
+<path class="v2" d="M400 504h19.2q4 0 4 4v10q0 4 -4 4h-19.2z"><title>Change two cookies with a regular expression, Yaegi v2: 69 µs</title></path><text x="431.2" y="518" style="font-size:13px">69</text>
+<path class="v1" d="M400 524h45.0q4 0 4 4v10q0 4 -4 4h-45.0z"><title>Change two cookies with a regular expression, Yaegi v1 (default of Traefik): 147 µs</title></path><text x="457.0" y="538" style="font-size:13px">147</text>
 <text x="386" y="596" text-anchor="end">Set one response header, with two conditions</text>
-<path class="co" d="M400 562h0.0q2.2765513205393204 0 2.2765513205393204 2.2765513205393204v13.446897358921358q0 2.2765513205393204 -2.2765513205393204 2.2765513205393204h-0.0z"><title>Set one response header, with two conditions, Compiled in Traefik: 6.6 µs</title></path><text x="410.3" y="576" style="font-size:13px">under 10</text>
-<path class="v2" d="M400 582h19.4q4 0 4 4v10q0 4 -4 4h-19.4z"><title>Set one response header, with two conditions, Yaegi v2: 68 µs</title></path><text x="431.4" y="596" style="font-size:13px">68</text>
-<path class="v1" d="M400 602h43.2q4 0 4 4v10q0 4 -4 4h-43.2z"><title>Set one response header, with two conditions, Yaegi v1 (default of Traefik): 137 µs</title></path><text x="455.2" y="616" style="font-size:13px">137</text>
+<path class="co" d="M400 562h0.0q1.5918124785596717 0 1.5918124785596717 1.5918124785596717v14.816375042880656q0 1.5918124785596717 -1.5918124785596717 1.5918124785596717h-0.0z"><title>Set one response header, with two conditions, Compiled in Traefik: 4.8 µs</title></path><text x="409.6" y="576" style="font-size:13px">under 10</text>
+<path class="v2" d="M400 582h20.7q4 0 4 4v10q0 4 -4 4h-20.7z"><title>Set one response header, with two conditions, Yaegi v2: 74 µs</title></path><text x="432.7" y="596" style="font-size:13px">74</text>
+<path class="v1" d="M400 602h50.4q4 0 4 4v10q0 4 -4 4h-50.4z"><title>Set one response header, with two conditions, Yaegi v1 (default of Traefik): 163 µs</title></path><text x="462.4" y="616" style="font-size:13px">163</text>
 <text x="386" y="674" text-anchor="end">Set 10 response headers</text>
-<path class="co" d="M400 640h0.0q2.7808453130258584 0 2.7808453130258584 2.7808453130258584v12.438309373948282q0 2.7808453130258584 -2.7808453130258584 2.7808453130258584h-0.0z"><title>Set 10 response headers, Compiled in Traefik: 8.1 µs</title></path><text x="410.8" y="654" style="font-size:13px">under 10</text>
-<path class="v2" d="M400 660h32.4q4 0 4 4v10q0 4 -4 4h-32.4z"><title>Set 10 response headers, Yaegi v2: 106 µs</title></path><text x="444.4" y="674" style="font-size:13px">106</text>
-<path class="v1" d="M400 680h120.0q4 0 4 4v10q0 4 -4 4h-120.0z"><title>Set 10 response headers, Yaegi v1 (default of Traefik): 360 µs</title></path><text x="532.0" y="694" style="font-size:13px">360</text>
+<path class="co" d="M400 640h0.0q3.8889849497993434 0 3.8889849497993434 3.8889849497993434v10.222030100401312q0 3.8889849497993434 -3.8889849497993434 3.8889849497993434h-0.0z"><title>Set 10 response headers, Compiled in Traefik: 12 µs</title></path><text x="411.9" y="654" style="font-size:13px">12</text>
+<path class="v2" d="M400 660h33.1q4 0 4 4v10q0 4 -4 4h-33.1z"><title>Set 10 response headers, Yaegi v2: 111 µs</title></path><text x="445.1" y="674" style="font-size:13px">111</text>
+<path class="v1" d="M400 680h135.0q4 0 4 4v10q0 4 -4 4h-135.0z"><title>Set 10 response headers, Yaegi v1 (default of Traefik): 416 µs</title></path><text x="547.0" y="694" style="font-size:13px">416</text>
 <text x="386" y="752" text-anchor="end">Set 50 response headers</text>
-<path class="co" d="M400 718h6.5q4 0 4 4v10q0 4 -4 4h-6.5z"><title>Set 50 response headers, Compiled in Traefik: 31 µs</title></path><text x="418.5" y="732" style="font-size:13px">31</text>
-<path class="v2" d="M400 738h106.8q4 0 4 4v10q0 4 -4 4h-106.8z"><title>Set 50 response headers, Yaegi v2: 322 µs</title></path><text x="518.8" y="752" style="font-size:13px">322</text>
-<path class="v1" d="M400 758h486.0q4 0 4 4v10q0 4 -4 4h-486.0z"><title>Set 50 response headers, Yaegi v1 (default of Traefik): 1,423 µs</title></path><text x="898.0" y="772" style="font-size:13px">1,423</text>
+<path class="co" d="M400 718h10.2q4 0 4 4v10q0 4 -4 4h-10.2z"><title>Set 50 response headers, Compiled in Traefik: 42 µs</title></path><text x="422.2" y="732" style="font-size:13px">42</text>
+<path class="v2" d="M400 738h113.9q4 0 4 4v10q0 4 -4 4h-113.9z"><title>Set 50 response headers, Yaegi v2: 352 µs</title></path><text x="525.9" y="752" style="font-size:13px">352</text>
+<path class="v1" d="M400 758h486.0q4 0 4 4v10q0 4 -4 4h-486.0z"><title>Set 50 response headers, Yaegi v1 (default of Traefik): 1,465 µs</title></path><text x="898.0" y="772" style="font-size:13px">1,465</text>
 </svg>
